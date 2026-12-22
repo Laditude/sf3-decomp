@@ -256,11 +256,14 @@ static void tune(const EmblemTable *t)
 }
 
 /* (BANK_SYNC, 22 Dec 2026, wfp5: the W1 fix, sync_fast.h) X002's export 1 mode 0: the scene's files read ahead (scene file, text
- * bank, sheet; the loader emptied first) */
+ * bank, sheet; the loader emptied first); PREFETCHED its mark of the scene read ahead (x002.c), which the layer set at W1 so that
+ * X002's own read-ahead returned at once (wfp6: banks.c bank_transition, no X002 byte) */
 #define x002_files_ahead()  CALLF(0x0602A00C, s32, (s32))(0)
+#define PREFETCHED          MEMS32(0x0603665C)
 
 /* AHEAD (the W1 fix): X002 left the next scene's read-ahead to the overlay; it is made once the overlay's own reads are done and
- * GFS is idle on its file, so it streams into the CD block's buffer while the picture fades in and shows */
+ * GFS is idle on its file, so it streams into the CD block's buffer while the picture fades in and shows. The layer's mark is
+ * taken off first (-1: no scene), so X002's export reads ahead now */
 static void emblem(const EmblemTable *t, u32 bank, u32 ahead)
 {
     u32 k, t0, i, snd, skip = 0;
@@ -281,6 +284,7 @@ static void emblem(const EmblemTable *t, u32 bank, u32 ahead)
 #ifndef PLATFORM_PC
     if (ahead) {
         file_idle(EMBLEM_FILE);
+        PREFETCHED = -1;
         x002_files_ahead();
     }
 #endif
@@ -489,8 +493,8 @@ static void card_start(const EmblemTable *t, u32 n)
  * (switch 28), no emblem; from part D on as before (EMB_FALL_VISIT, then the emblem into S2 after the chapter 4 end) */
 #define EMB_FALL_QUIET      SYNC_CUT_S2_PARTA
 _Static_assert(EMB_FALL_VISIT + 1 == SYNC_CHAPTER_END_4, "the waterfall's S1 visit is the switch just before chapter 4's end");
-/* (22 Dec 2026, wfp5: the W1 fix, sync_fast.h SYNC_W1_NOW) the waterfall's first switch W1 (its done bit on, W2's not): X002 did
- * not read ahead, the overlay does (emblem's `ahead`) */
+/* (22 Dec 2026, wfp5: the W1 fix, sync_fast.h; wfp6: the layer marks it) the waterfall's first switch W1 (its done bit on, W2's
+ * not): X002 did not read ahead (the layer's mark, banks.c bank_transition), the overlay does (emblem's `ahead`) */
 #ifndef PLATFORM_PC
 #define EMB_W1(p)           (EMB_DONE(p, SYNC_FALL_FIRST) && !EMB_DONE(p, SYNC_CUT_S2_PARTA))
 #else

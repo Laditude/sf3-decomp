@@ -13,6 +13,7 @@
 #include "wide_units.h"     /* WIDE_UNITS_CLEAR: the wide ids' unit planes with the records cleared (bank_new_game) */
 #include "char_ext.h"       /* CHX_CLEAR_CALL: the Extended characters' records cleared with the 60 (bank_new_game) */
 #include "split.h"          /* (BANK_SYNC) SPLIT_RST: the waterfall's restart copy, cleared at a new game and a load */
+#include "sync_fast.h"      /* (BANK_SYNC) the waterfall's faster switches: the W1 fix (bank_transition) */
 
 #if OPT_SCENARIO_BANKS
 
@@ -1011,6 +1012,14 @@ static s32 bank_transition(u32 from, u32 to)
         c->resume[cur].entry = GS_ENTRY;
         if (bank_enter(b, sc, en) < 0) continue;             /* (the old block is back: t still valid) */
         c->done[tr.done >> 3] |= BIT8(tr.done & 7);
+#if SYNC_W1_ON
+        /* (22 Dec 2026, wfp6: the W1 fix, sync_fast.h) the waterfall's first switch: X002's read-ahead of the new scene's files
+         * is the emblem overlay's, after its own reads; X002 finds them read ahead already (its own words) and goes on */
+        if (tr.done == SYNC_FALL_FIRST) {
+            PREFETCHED = sc;
+            FLAGS[SYNC_PREFETCH_FLAG >> 3] |= 1 << (SYNC_PREFETCH_FLAG & 7);
+        }
+#endif
 #if BANK_SYNC
         if (tr.bank & BANK_TR_NEW_GAME) bank_new_game(0, 0, 2);  /* the bank's first entry: its new game's start */
 #else

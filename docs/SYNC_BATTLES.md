@@ -912,10 +912,18 @@ commit.
 read the next scene's files ahead (`x002_scene_files` mode 0: the scene file, its text bank and its sheet, into the CD block's
 buffer) before the emblem's own reads (the overlay's code, its picture, tone bank and sequence). The emblem's reads waited
 behind the read-ahead and then pushed it out of the CD block's buffer (S2 102's sheet is 166-175 sectors), so the three files
-were read a second time after the emblem: about 120 frames of black. X002 now leaves the read-ahead out there (`SYNC_W1_NOW`:
-done bit 23 on, 24 off; W1's load is the only one of this order's play between them) and the emblem overlay makes it once its
-own reads are done (emblem.c `ahead`, after `file_idle` on its own file), during its picture's fade-in and display. A save of
-an older build (R8's, after its switch 24) loaded there is not read ahead at its first load either: time only.
+were read a second time after the emblem: about 120 frames of black. The fix has no byte in X002 (the lead's Q4 A, wfp6, 22 Dec
+2026; wfp5's first form, a test in X002, did not fit: X002 is full with the Synchronology):
+- the layer, as W1's switch fires (banks.c `bank_transition`: the switch whose done bit is `SYNC_FALL_FIRST`, 23), writes X002's
+  own mark of a scene read ahead: PREFETCHED (0x0603665C) = the new scene, flag 0x107 set. X002's mode 0 (`if (!flag 0x107)
+  PREFETCHED = -1; if (PREFETCHED == scene) return 0;`) then returns at once, as for a scene it read ahead itself;
+- the emblem overlay, once its own reads are done (emblem.c `ahead`: W1's done bit on, W2's off; after `file_idle` on its own
+  file), sets PREFETCHED to -1 and calls X002's export 1 mode 0, so the read-ahead streams during its picture's fade-in and
+  display, and X002's mode 3 finds the three files in the CD block's buffer.
+Only where the emblem is built (`sync_fast.h` `SYNC_W1_ON`: BANK_SYNC, OPT_SYNC_EMBLEM, EMBLEM_FILE; the layer is compiled with
+the last two since wfp6, `banks_build.py` layer): without the emblem nothing would read ahead in its place. A W1 whose emblem
+does not show (its picture missing) loads the three files without a read-ahead: time only. The layer's cost: 44 bytes of code
+(a local compile with the layer's flags; the fit check's layer.txt has the linked figure).
 
 **No X012 read at W3's cut** (wfx1 T8): X1BTL115's ambush cut (W3, its slot 17) ended its cutscene with X002's export 69,
 which reads X012 back over the cutscene module X022 at 0x06070000 (24 sectors, about 27 frames). Nothing calls X012 before the
@@ -924,23 +932,10 @@ scene: X022). The cut now calls only X022's own end (its export 2, 0x06070018, w
 units' spawn (`x007_unit_appear`) and X007's end of the battle call X007, X005, X003 and 1ST only. The other cuts that arm a
 record (B3's, `sync_rst_take`, `x039_split_alt`) have no cutscene end to drop.
 
-**X011, X012 and X015 not read again at the alternation's switches while still right in RAM** (wfx1 2.5, T4a): a battle
-switch of the alternation reads the battle set again (X002: the bank changed, `set` -1), but X011, X012 and X015 are the same
-files in both banks (the root's, under the engine's ids; no swap names them), and after a battle their bytes in RAM are mostly
-still the file's (wfx1: X011 and X012 0 bytes differ, X015 0-7). X002 queues the battle set through X039's `x039_mod_load`
-(`sync_fast.h` `MOD_LOAD`; pinned at 0x060C68A8, 148 bytes, `split.h` `SP_AT_MODLOAD`), which queues each file as 1ST's
-`s1st_queue_load` does, except that while both battles are on (W4's done bit on, E1's off: `x039_split_alt`'s window) it
-leaves out X011, X012 or X015 when the bytes where it goes, as many as GFS's table gives the file, have the file's Fletcher
-pair (a starts at the byte count; for each big-endian longword a += it, b += a; summed through the cache-through mirror, as
-1ST's Scene Re-read Skip). The pairs are six words at 0x060C693C (`x039_mod_sums`, 28 bytes: a function of data only, as the
-relink takes code and data in ORIG() sections only): placeholders ('MSU0'-'MSU5') in the C, and
-`tools/decomp/banks_build.py` `bake_mod_sums` writes the image's files' pairs over them after the layout and every pass (in
-`bake_dirs`, before the track is written; each copy of X039 on the disc; the build stops if the placeholders are not at
-their place). Not in the bank head, as the plan said: S2's resident part is 6,112 of its 6,144 bytes, and a record after the
-baked directory table would change `dirtab_n`, which SF3PC's installer checks (its last counted entry must be the end
-entry). Any other time, a different size or any byte differing: the load as before. A data-only run (the PC's) is not baked.
-X039's two functions are compiled under `OPT_SPLIT_BATTLE && !defined(PLATFORM_PC)` (the split battles come only with the
-Synchronology; the PC's switch model takes no `#if` on a macro defined in two arms, as `SYNC_T4A_ON` is).
+**X011, X012 and X015 not read again at the alternation's switches (T4a):** wfp5's form (X039's `x039_mod_load` and
+`x039_mod_sums`, the sums baked into X039) did not fit (X039 and X002 full with the Synchronology: wfp5_nfith) and is taken out
+(wfp6, the lead's Q4 A). A slimmer form in the layer, X011 and X012 only with their sums in the bank head (Q4 B, Q3 B), is
+built and measured separately below, and kept only if every target fits.
 
 **Not built in phase 5:**
 - **T7 (COMMON1.SEQ not read again while sound RAM holds it):** 1ST reads a SEQ group only when the group asked for differs
@@ -951,8 +946,11 @@ Synchronology; the PC's switch model takes no `#if` on a macro defined in two ar
   next to each other on the disc (wfx1's reads: 1-2 frames between them, each at the drive's 80 ms floor). One read over them
   would take the whole span, other files included, and the parts are written one under the other in VDP1 RAM by 1ST's
   queue: a change of 1ST's queue for about 22 frames of command gaps.
+  The lead (22 Dec 2026, Q2): left out.
 - **T5 (a disc zone per battle):** at the alternation's switches the battle's files are already read in order, close together
   (wfx1's B10 reload: 20 reads, 1-6 frames between them); the time above the drive's 80 ms floor is about 30 frames on the
   S1 -> S2 side and 66 on the S2 -> S1 side, in the battle's own files (X1, X5, the sheet, X007, the CBP group's first part,
   _SK0000, X019). A zone means second copies with the bank's directory pointing at them, so every other battle of that bank
   reads the copies too (the S2 zone's lesson: 1.03 s more seeks elsewhere). For the lead, measured on phase 5's reads.
+  The lead (22 Dec 2026, Q1): not built. The copies would make the bank's other battles seek further, and battle loads are
+  protected (load times first; battle and exploration loads must not slow).
