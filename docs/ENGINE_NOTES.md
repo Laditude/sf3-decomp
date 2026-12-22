@@ -278,7 +278,17 @@ disc's directory (S3's numbering unless named); "file +0x1234" or "file offset 0
   S2 battle_units.csv: Donhort (character 32 = 0x20) is a side-0 guest slot (code 0x5B) in X1BTL214-220 (S2 battle ids 54-60,
   "battles 14-20"; in 218 also a -3 override slot of table 4), Kahn (10) one in S1's X1BTL111 (battle 11, slot 28; Julian 7 is
   the other guest there, slot 29), none in any other S1 file. X012 x012_deploy_monsters sets the AI flag +0x96 for them
-  (side 0). S2's scene C clears it, in X1BTL214-220, for Zero (X1BTL215, record 0x1B), Hera (X1BTL216, 0x21) and the units
+  (side 0). (Corrected 21 Dec 2026, jul1: S1's side-0 guest slots are X1BTL107 slot 28 Julian, X1BTL111 slots 28 Kahn and 29
+  Julian, X1BTL123 slot 33 and X1BTL125 slot 37 Murasame; side 4/5: X1BTL102 Hayward, X1BTL106 Irene. **S1's own X012 never
+  sets the AI flag for a guest**: its guest path, S1 X012 0x06074EE2-0x06074F3E, writes the cell, facing and side only, and its
+  +0x96 = 1 for side 0 (0x06074C48) is on the monster path alone; S2's X012, as S3's, sets it for both (S2 0x0607518C). S1's
+  scenes set and clear the flag themselves (X1BTL111 f_0605E4B0 / f_0605E620 Kahn, X1BTL102 Hayward, X1BTL106 Irene,
+  X1BTL123 Murasame). S1's and S3's X007 run a battle's slot 4 (S1's slot 3: the pre-fight scene) before the deployment
+  (S1 X007 0x0605B6CC, then the deployment 0x0605B70C), so X1BTL107's join of Julian there (+0x96 cleared) was undone by S3's
+  rule and he stayed the AI's for the battle (the owner's R8 report, 21 Dec); the owner's original saves have Julian in force 1
+  with +0x96 0 mid-battle in battles 7 and 11 (Work/saves "ExternalBackupRAM - 1 - Beginning thru Battle 12.bin", SFORCE31_20-22
+  and _32), Kahn with 1 in battle 11. Since jul1, with OPT_SCENARIO_BANKS an S1 battle's guest keeps its flag, x012.c.)
+  S2's scene C clears it, in X1BTL214-220, for Zero (X1BTL215, record 0x1B), Hera (X1BTL216, 0x21) and the units
   0x92-0x96 of 216 (the five side-7 units) and for no one else (read in decomp/s2/scenes, not run): Donhort's
   scene hooks only steer him on AI turns (record +0x47, the unit he follows, X1BTL215/217/218/219's per-unit hook, f_0605E4A0's
   message by his HP); S1's X1BTL111 sets Kahn's flag (f_0605E4B0) and clears it (f_0605E620, after the cutscene of flag
@@ -3542,6 +3552,7 @@ and "2.".
   character's entry, id up to 59, only for its class tier now, X002 export 37) with their two pointer lists moved by
   the sheet's address once. A sheet copied into VRAM (0x0603D2F0, "TEXTURE SLOT OVER" / "TEXTURE AREA OVER" on the
   debug screen when full) and unloaded (0x0603D4A4: a BUGS_AND_FIXES candidate, only the first entry's slot freed).
+- **A sprite given a sprite of another size** (wfs2, 21 Dec 2026; original S1 and S3 X005 alike, US S1 disc in Beetle): export 7 (0x0603DC74) sets the id and resets the instance (0x0603D534: size +52/+54 from the entry, no frame shown); the next upload in 0x0603CCCC calls 1ST's texture set (0x06013A80) with the new size, which frees the old run and takes the first free one big enough (a 40 x 40 frame is 13 blocks of 256 bytes, 48 x 40 is 15), and its address is dropped: the command (+8 texture address / 8, +10 size, written only by 0x0603CB08) keeps the old place and size. Edmund's fall in S1 battle 15 (X1BTL115 f_0605ED78, 0x12E to 0x138 and back): on the original the freed run stays empty, so the command shows his last 0x12E frame (23) for the whole fall and goes back to the right place when 0x12E's 13 blocks are taken there again; in the Definitive the speaker's sprite portrait (OPT_SPRITE_PORTRAITS, 48 x 48 8-bit) takes the run: garbled colours, and 0x12E's slot then lands elsewhere too. `FIX_SPRITE_RESIZE` makes the command follow the slot.
 - **Objects** (80 x 0x74 at 0x060FA000): free when +0 (the script) is 0; export 12 zeroes all 116 bytes (also at
   address 0 for a null object). The kind (+0x5C low nibble) picks the drawing (the task 0x0603DEFC, priority 0x100;
   flag 0x10F off): 1 a sprite with its shadow unless bit 6 (a square of its radius at its ground height +0x50, turned

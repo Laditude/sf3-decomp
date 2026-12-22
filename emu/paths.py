@@ -31,14 +31,14 @@ DISC = os.environ.get('SF3_DISC', os.path.normpath(os.path.join(HOME, '..', 'GS-
 STATES = os.path.join(WORK, 'states')
 WIZARD = os.environ.get('SF3_WIZARD', os.path.normpath(os.path.join(HOME, '..', '..', 'Translator', 'SF3Translation',
                                                                      'SF3PatchWizardV25.1')))
-CROSS = os.environ.get('SH_CROSS', os.path.normpath(os.path.join(HOME, '..', '..', 'Toolchain', 'sh-gcc-14.2.0', 'sh2eb-elf',
-                                                                  'bin', 'sh2eb-elf-')))
 import tempfile, sys as _sys
+if TOOLS not in _sys.path: _sys.path.append(TOOLS)
+import build_paths                  # (21 Dec 2026, sat1) the one place the compilers and this PC's folders are named
+CROSS = os.environ.get('SH_CROSS') or os.path.join(build_paths.folder('sh2'), 'sh2eb-elf-')
 TMP = tempfile.gettempdir()
 # the interpreter funcdiff runs under (pure-Python SH-2 emulation): PyPy where installed, about 6x faster with the
 # same output (5 Nov 2026: X1BTL304's 12 functions 80 s -> 13 s, logs identical); SF3_FAST_PY overrides it
-_PYPY = 'P:/sf3-toolchain/pypy/pypy3.12-v8.0.1-win64/pypy3.exe'
-FAST_PY = os.environ.get('SF3_FAST_PY') or (_PYPY if os.path.exists(_PYPY) else _sys.executable)
+FAST_PY = os.environ.get('SF3_FAST_PY') or build_paths.pypy() or _sys.executable
 
 # the sandbox's RAM dumps (states/h<N>.bin, l<N>.bin) were taken in these situations; here they come from
 # Beetle save states (emu/beetle.py): the owner's b10 states and a church state made by a test run

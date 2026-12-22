@@ -10,7 +10,7 @@ disassembler, tools/sh2/disasm.py, plus the C file's ORIG and ENTRY addresses); 
 overflow area (OVL_BASE below, written to OUT.ovl) with a jump in its slot. The rest of the slot becomes nops;
 every other byte stays original, so a module can be decompiled one function at a time and stays runnable. Code outside ORIG sections, data sections
 and calls the C compiler makes to its own helpers (division, ...) are refused for now.
-Compiler: sh2eb-elf-gcc 14.2 (Toolchain/sh-gcc-14.2.0), -Os -m2 -mb, freestanding (-Os: shared epilogues
+Compiler: sh2eb-elf-gcc 14.2 (tools/build_paths.py), -Os -m2 -mb, freestanding (-Os: shared epilogues
 like the original's, so functions fit their slots more often).
 Build switches (decomp/include/options.h, the OPT_ macros): --preset FILE (decomp/presets/<name>.txt, one name a line;
 --profile is its old name) and --opt NAME (repeatable or comma-separated) compile with -DOPT_<NAME>=1; a name options.h
@@ -27,8 +27,12 @@ ROOT = os.path.join(HERE, '..', '..')
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'sh2'))
 from disasm import Module, decode
 
-TC = os.environ.get('SF3_SH2_TOOLCHAIN') or r'P:\Projects\Modding - SF3 Project\Toolchain\sh-gcc-14.2.0\sh2eb-elf\bin'
-# (SF3_SH2_TOOLCHAIN, 27 Nov 2026: another folder of the sh2eb-elf-* programs; a data-only build, dataonly.py, is tested with one that does not exist)
+if os.path.join(ROOT, 'tools') not in sys.path: sys.path.append(os.path.join(ROOT, 'tools'))
+import build_paths
+TC = build_paths.folder('sh2')
+# (21 Dec 2026, sat1) the sh2eb-elf-* programs' folder from tools/build_paths.py, the one place a build's compilers are looked up:
+# SF3_SH2_TOOLCHAIN, else the install's saturn_toolchain folder, else this PC's. A data-only build (dataonly.py) is tested with
+# SF3_SH2_TOOLCHAIN naming a folder that does not exist.
 CFLAGS = ['-Os', '-m2', '-mb', '-ffreestanding', '-fno-builtin', '-nostdlib', '-fomit-frame-pointer', '-fno-pic',
           '-fno-tree-loop-distribute-patterns', '-fno-ipa-icf', '-Wall', '-Wno-unused-function', '-fno-strict-aliasing', '-fwrapv',
           '-mtas']   # -mtas (10 Nov 2026): __atomic_test_and_set as tas.b (SGL's CPU locks); no other code changes

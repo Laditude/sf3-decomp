@@ -30,7 +30,7 @@ UNPROMOTED = {0x9214: 0x01, 0x9217: 0x01, 0x921A: 0x03}    # SF3Sync's party tab
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('out')
-    ap.add_argument('--work', default='P:/Projects/Modding - SF3 Project/Work')
+    ap.add_argument('--work', default=x5lib.WORK_ROOT.rstrip('/'))
     a = ap.parse_args()
     iso = Iso(x5lib.DISCS['S3']); ent = list(iso.walk()); f = {e['name']: e for e in ent}; by = {e['dirindex']: e for e in ent}
     rd = lambda n: iso.read(f[n]['lba'], f[n]['size'])

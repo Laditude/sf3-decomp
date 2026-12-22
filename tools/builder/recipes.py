@@ -834,7 +834,7 @@ CACHE_KEEP = 3                                       # builds kept per kind in b
 # what the cached builds are made from, in the copy (besides each kind's C): the build tools and what they import
 BUILD_TOOLS = tuple(f'tools/decomp/{n}.py' for n in ('scenes', 'hybrid', 'relink', 'build_modules', 'relink_modules',
                                                     'classify_check', 'option_index')) + \
-    ('tools/sh2', 'tools/disc/iso.py', 'tools/text/x5lib.py', 'emu/paths.py', 'emu/classify_trace.py')
+    ('tools/sh2', 'tools/disc/iso.py', 'tools/text/x5lib.py', 'emu/paths.py', 'emu/classify_trace.py', 'tools/build_paths.py')
 
 
 def banks_parts(scen):
@@ -1325,13 +1325,13 @@ def _banks_run(job, plan, ctx, work, final):
 # ---------------------------------------------------------------------------------------------------------------
 # the temporary work folder on the fast disk (1 Dec 2026, sheet IO1): a build's work folder (banks, copy, tmp: its compile
 # and link results, the copies of the caches, the work-disc copy) is read and written during the build only; the output
-# folder's disk (a hard disk) was its bottleneck. SF3_BUILD_WORK_FAST names a folder on another (fast) disk (default
-# D:\SF3Syncuild_work; empty: off; no such disk: off): the build runs in <it>/<name>.<pid>, and when it ends (done or
+# folder's disk (a hard disk) was its bottleneck. SF3_BUILD_WORK_FAST names a folder on another (fast) disk (default: this PC's,
+# tools/build_paths.py FAST_WORK, used only where its parent folder is; empty: off; no such disk: off): the build runs in <it>/<name>.<pid>, and when it ends (done or
 # not) the few files other tools read afterwards (layer/, images/, every flags.txt of banks/) are copied to
 # <output folder>/build_work/<name>/banks as before, and the fast folder is deleted. Folders of a build that died (older
 # than FAST_STALE_HOURS) are swept at the next build. A plain copy, no link: nothing can follow a link into the other disk.
 
-FAST_ENV, FAST_DEFAULT, FAST_STALE_HOURS = 'SF3_BUILD_WORK_FAST', 'D:\\SF3Sync\\build_work', 12
+FAST_ENV, FAST_STALE_HOURS = 'SF3_BUILD_WORK_FAST', 12
 EARTH_TILE_ENV = os.environ.get('SF3_EARTH_TILE')        # (the Builder's start's own, before any build sets it from the setting)
 SHOP_ITEM, SHOP_ENV = 'extended-shop-lists', 'SF3_SHOP_INVENTORIES'
 SHOP_ENV_START = os.environ.get(SHOP_ENV)                # (the Builder's start's own, as EARTH_TILE_ENV)
@@ -1581,7 +1581,8 @@ def fast_work_root(out_dir, ctx=None):
     disk already, a data-only or layout-recording build, which read the whole work folder afterwards)"""
     root = os.environ.get(FAST_ENV)
     if root is None:                # (13 Dec 2026, review) the default only where its folder's parent is there (the developer's
-        root = FAST_DEFAULT if os.path.isdir(os.path.dirname(FAST_DEFAULT)) else ''     # computer): never a player's D: drive
+        bp = build_paths()          # computer): never a player's D: drive
+        root = bp.fast_work_default() if bp else ''
     if not root or (ctx or {}).get('no_fast') or (ctx or {}).get('data_only'): return None
     drive = os.path.splitdrive(root)[0]
     if not drive or not os.path.isdir(drive + os.sep): return None
@@ -2080,20 +2081,27 @@ s3_reference_check, s3_reference_run, s3_reference_info = s3_base_check, s3_base
 build_with_options = build_with_switches
 
 
+def build_paths():
+    """tools/build_paths.py (21 Dec 2026, sat1: the one place a build's compilers and this PC's folders are named), or None without
+    it (a packaged builder)"""
+    t = os.path.normpath(os.path.join(HERE, '..'))
+    if not os.path.isfile(os.path.join(t, 'build_paths.py')): return None
+    if t not in sys.path: sys.path.append(t)
+    import build_paths as bp
+    return bp
+
+
 def build_tool_dirs():
-    """(11 Dec 2026, the Saturn toolchain check) THE ONE PLACE that says where the build's compilers are: {'sh2': the folder of the sh2eb-elf-*
-    programs, 'm68k': the m68k-elf-* programs' folder, 'mingw': the runtime DLLs the m68k programs need on the PATH}. It reads what the build
-    itself reads (tools/decomp/hybrid.py TC, from SF3_SH2_TOOLCHAIN or its default; tools/drv68k/paths_drv.py TOOLBIN / MINGW_BIN), so the
-    fixed-paths phase (SF3_SH2_TOOLCHAIN, SF3_M68K_TOOLCHAIN, SF3_MINGW_BIN) changes only this function and those two files. Tests point it at a
-    missing folder by setting SF3_SH2_TOOLCHAIN before the import, or by replacing this function. {} with no checkout (a packaged builder:
-    toolchain_problems then accepts only an SF3_SH2_TOOLCHAIN that holds the compiler)."""
-    root = app_paths.REPO
-    if not root: return {}
-    for sub in ('decomp', 'drv68k'):
-        d = os.path.join(root, 'tools', sub)
-        if d not in sys.path: sys.path.insert(0, d)
-    import hybrid, paths_drv
-    return {'sh2': hybrid.TC, 'm68k': paths_drv.TOOLBIN, 'mingw': paths_drv.MINGW_BIN}
+    """(11 Dec 2026, the Saturn toolchain check) where the build's compilers are: {'sh2': the folder of the sh2eb-elf-* programs, 'm68k':
+    the m68k-elf-* programs' folder, 'mingw': the runtime DLLs the m68k programs need on the PATH}. Since 21 Dec 2026 (sat1) the build's
+    own tools (tools/decomp/hybrid.py TC, tools/drv68k/paths_drv.py TOOLBIN / MINGW_BIN) and this check read the same function,
+    tools/build_paths.py dirs(): SF3_SH2_TOOLCHAIN / SF3_M68K_TOOLCHAIN / SF3_MINGW_BIN, else the install's saturn_toolchain folder
+    (beside SF3PC_INSTALLER's folder), else this PC's folders (not with SF3_NO_DEV_TOOLCHAIN=1). Tests point it at a missing folder by
+    setting SF3_SH2_TOOLCHAIN, or by replacing this function. {} with no checkout (a packaged builder: toolchain_problems then accepts
+    only an SF3_SH2_TOOLCHAIN that holds the compiler)."""
+    if not app_paths.REPO: return {}
+    bp = build_paths()
+    return bp.dirs() if bp else {}
 
 
 def toolchain_problems(plan):

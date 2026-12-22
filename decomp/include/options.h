@@ -783,6 +783,18 @@
 #define OPT_FIX_SPRITE_UNLOAD_SLOT 0
 #endif
 
+/* X005 0x0603CCCC (x005_instance_draw): a sprite instance's VDP1 command keeps the texture address and size its first
+ * sprite was given (x005_instance_new); export 7 (x005_obj_set_sprite) to a sprite of another size lays the frames out
+ * in a new texture slot (1ST 0x06013A80 frees the old one and takes the first free run that is big enough), whose
+ * address the original drops: the command goes on drawing the freed place at the old size. On the original S1 disc
+ * Edmund's fall in battle 15 (X1BTL115 f_0605ED78: 0x12E, 40 x 40, to 0x138, 48 x 40) shows his last standing frame
+ * instead of the fall's 12 frames; with sprite portraits the speaker's portrait takes the freed place and the command
+ * draws its 8-bit pixels as 15-bit colour (the owner's report of 21 Dec 2026, R8). With the option each compressed
+ * frame's upload puts the slot's address and the instance's size into the command. Catalog sprite-resize-fix */
+#ifndef OPT_FIX_SPRITE_RESIZE
+#define OPT_FIX_SPRITE_RESIZE 0
+#endif
+
 /* X006 0x06047EF8 (x006_quads_build): a raised tile with a flip bit wrote its flags at QUAD_ATTRS + cell * 48 + 10, far
  * past the table, and was drawn unflipped; with the option at quad n's attributes, so it is drawn flipped (S3's LEMON
  * and BARRIE hold such tiles). Catalog raised-tile-flips-fix */
