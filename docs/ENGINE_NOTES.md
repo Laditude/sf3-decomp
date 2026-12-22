@@ -9182,10 +9182,30 @@ Facts measured for the owner's J1 "C" ("Every new game fills all 60 records from
   by the carried record's scenario digit, read from the buffer's word after X032's mode 9 (dream_import 0): after a unified
   file's carry it read X033's 0x00090009 (digit 0) and the room asked its question again, for every unified COMPLETE file
   (Beetle: a game-made unified S2 COMPLETE file on the lead_int image, X032's FM_ACT 1, the carry's GS +0x102 2, then the
-  word 0x00090009 and 0x96D again). Since dfx1 su_carry puts an S2 file's word back after su_rebuild (16 bytes of X039).
-  Not an S1 file's, not fixed: its route, dream_import 2 (the record's second carry, into S2's room), carries the buffer
-  again, which after a unified S1 file's first carry holds X033's bytes, so with its word back X002 would import those;
-  the room's question again stays for a unified S1 COMPLETE file.
+  word 0x00090009 and 0x96D again: D4). The same for a unified S1 COMPLETE file (D5), whose route, dream_import 2 (the
+  record's second carry, into S2's room), also carries the buffer again. dfx1 had su_carry put an S2 file's word back
+  (16 bytes of X039); dfx2 replaces that (X039 as on main). With the unified save dream_import 0 takes the scenario from
+  the game state's +0x102, which X002's carry copies from the record (+12 + 0x102) and su_rebuild leaves alone; S3's own
+  room passes the same byte to its carry walk f_06060584. On the S1 route it reads a unified file again before the
+  second carry (dream_reread: X032 export 20, x032_load, by the device it keeps in the system bytes +12; an original
+  file's is 99, and X002's carry only reads such a buffer), which then goes through su_carry as X032's mode 9 does.
+  A Scenario 2 record's buffer stays as R8 left it (X033's bytes). Room: in the all-in-one's packed build (hybrid.py
+  --pack-keep) dream_import must fit its own slot, 532 bytes: a HELPER kept original fails the build ("a HELPER
+  function and its host must both be compiled from C"), and the read again inline made it 564. So dream_reread is a
+  HELPER at 0x0605E3B0 in the dead tail of sc_dream_0605E2B8's slot (32 of 40 bytes; that function's C is 248 of 288,
+  no option code), and dream_import is 520 (the gold's four bytes shifted unsigned, shlr8, no libgcc call). The
+  relink: 49 functions in 14,796 of 15,004 bytes.
+  Beetle (dfx2, 22 Dec 2026; one_room_play begin1 / begin2 through WorkingFiles\decomp\dfx2\dfx2_play.py and dfx1_play.py):
+  a unified S1 COMPLETE file made from the owner's SFORCE31_26 (Battle 22 to End, scene 34.1) continued on the image, a
+  SYNTHETIC warp to S1's X1DREAM row 4 entry 3 for its COMPLETE save (the owner's COMPLETE SFORCE31_01 continued only says
+  the scenario is finished). On the dfx1 + wfw1 image (c78a9e48): 0x96D 51 times in 15,563 frames, S2's lines never, the
+  room never left (D5). On main 304877f2 + wfw1 d8bee1b7 + dfx2 45d8c190: 0x96D once, S2's nine lines 0x9F5-0x9FD, S2's
+  first scene 46.1, word 0xF321, gold 500; the same file through R8's own S2 route (s2imp) gives the same game state,
+  flags, depot and gold (one_room_play cmpimp; the new game's own records 24 and up differ in +0x11-0x16 / +0x83-0x87 on
+  the dfx1 + wfw1 image too). The owner's original S1 and S2 COMPLETE files at Begin: byte for byte as on the dfx1 + wfw1
+  image. dfx1's unified S2 COMPLETE file run (c2c): 0x96D once, 0x9AA-0x9B2, S3's 43.4, record 7 Julian class 0x20 level
+  8, 31 Gracia class 0x34 level 5, as with dfx1's fix. X039 is main's again: on the dfx2 image 1,882 bytes free in all
+  (1,604 the reserved end, 278 in parts; dfx1's 1,850 and 246), room for R10's Julian fix to use.
 - **S2's Julian is 31 in an S2 file, 7 in the unified game (open: no room in X039).** The S2 disc keeps S2's Julian at 31
   and S1's (imported, unused) at 7; X002's F320 carry makes S3's 7 the file's 31. The S2 bank's scenes name him 7
   (tools/port/charmap.py) and its new game keeps him at 7, so a unified S2 file from a new game has Julian at 7 and S3's
