@@ -919,3 +919,19 @@ battle ends there (61), and the switch's scene load reads a module set over that
 scene: X022). The cut now calls only X022's own end (its export 2, 0x06070018, which export 69 calls first). The arrived
 units' spawn (`x007_unit_appear`) and X007's end of the battle call X007, X005, X003 and 1ST only. The other cuts that arm a
 record (B3's, `sync_rst_take`, `x039_split_alt`) have no cutscene end to drop.
+
+**X011, X012 and X015 not read again at the alternation's switches while still right in RAM** (wfx1 2.5, T4a): a battle
+switch of the alternation reads the battle set again (X002: the bank changed, `set` -1), but X011, X012 and X015 are the same
+files in both banks (the root's, under the engine's ids; no swap names them), and after a battle their bytes in RAM are mostly
+still the file's (wfx1: X011 and X012 0 bytes differ, X015 0-7). X002 queues the battle set through X039's `x039_mod_load`
+(`sync_fast.h` `MOD_LOAD`; pinned at 0x060C68A8, 148 bytes, `split.h` `SP_AT_MODLOAD`), which queues each file as 1ST's
+`s1st_queue_load` does, except that while both battles are on (W4's done bit on, E1's off: `x039_split_alt`'s window) it
+leaves out X011, X012 or X015 when the bytes where it goes, as many as GFS's table gives the file, have the file's Fletcher
+pair (a starts at the byte count; for each big-endian longword a += it, b += a; summed through the cache-through mirror, as
+1ST's Scene Re-read Skip). The pairs are six words at 0x060C693C (`x039_mod_sums`, 28 bytes: a function of data only, as the
+relink takes code and data in ORIG() sections only): placeholders ('MSU0'-'MSU5') in the C, and
+`tools/decomp/banks_build.py` `bake_mod_sums` writes the image's files' pairs over them after the layout and every pass (in
+`bake_dirs`, before the track is written; each copy of X039 on the disc; the build stops if the placeholders are not at
+their place). Not in the bank head, as the plan said: S2's resident part is 6,112 of its 6,144 bytes, and a record after the
+baked directory table would change `dirtab_n`, which SF3PC's installer checks (its last counted entry must be the end
+entry). Any other time, a different size or any byte differing: the load as before. A data-only run (the PC's) is not baked.

@@ -463,6 +463,49 @@ _Static_assert(SYNC_ALT_S1 >> 3 == SYNC_ALT_S2 >> 3, "the alternation's done bit
 #undef sp_flag_clear
 #endif
 
+#if BANK_SYNC
+#include "sync_fast.h"
+#endif
+#if SYNC_T4A_ON
+/* (22 Dec 2026, wfp5: T4a, the waterfall's faster switches without the cartridge; sync_fast.h, docs/SYNC_BATTLES.md "Phase 5")
+ * X002's battle set load calls this for each of its six files (sync_fast.h MOD_LOAD): the file queued as before (1ST
+ * s1st_queue_load), except while both battles of the alternation are on (W4 done, neither won: x039_split_alt's window;
+ * both done bits are the Synchronology's own) for X011, X012 and X015 when the bytes at TO, as many as GFS's table gives the
+ * file, have the file's Fletcher pair (x039_mod_sums): they are the file's, so it is not read again. Summed through the
+ * cache-through mirror (1st.c rr_sum's reason: a cached pass could read lines older than the last DMA) */
+/* the pairs {a, b} of X011, X012 and X015 (a starts at the byte count; for each big-endian longword a += it, b += a; a last
+ * partial longword is not summed), as six words at SP_AT_MODSUMS: the builder's placeholders 'MSU0'-'MSU5' here, and
+ * tools/decomp/banks_build.py bake_mod_sums writes the image's files' pairs in their place after the layout (each copy of
+ * X039 on the disc). A function of data only: the relink takes code and data in ORIG() sections only, and a function's
+ * section can hold no variable (a section type conflict); never called. S1's and S2's banks read the same three files
+ * (their directories hold the root's S3 files under the engine's ids; no swap names them) */
+HELPER(0x060C693C)
+ORIG(0x060C693C) void x039_mod_sums(void)
+{
+    __asm__ volatile (".long 0x4D535530, 0x4D535531, 0x4D535532, 0x4D535533, 0x4D535534, 0x4D535535");
+}
+#define s1st_queue_load_ml  CALLF(FN1ST(0x060124BC), void, (s32, u32))
+HELPER(0x060C68A8)
+__attribute__((noinline, noclone, optimize("Os")))
+ORIG(0x060C68A8) void x039_mod_load(s32 id, u32 to)
+{
+    const u32 *e;
+    u32 a, b, n, p;
+    n = id - BANK_MODSUM_ID0;                       /* X011 0, X012 1, X015 4 -> 2 */
+    if (BANK_DONE_BIT(SYNC_FALL_BOTH) && !BANK_DONE_BIT(SYNC_FALL_END1) && (n < 2 || n == 4)) {
+        e = (const u32 *)SP_AT_MODSUMS + (n & 3) * 2;
+        /* GFS's table (work + 0x98: {kind, room, table, entries}): the file's entry {fad, bytes, ...} */
+        for (a = n = ((const u32 *)MEM32(MEM32(0x06029D90) + 0xA0))[id * 3 + 1], b = 0, p = to | 0x20000000; n > 3; n -= 4, p += 4) {
+            a += MEM32(p);
+            b += a;
+        }
+        if (a == e[0] && b == e[1]) return;
+    }
+    s1st_queue_load_ml(id, to);
+}
+#undef s1st_queue_load_ml
+#endif
+
 #ifdef SU_SYNC
 /* (the Synchronology's save, 25 Nov 2026, playtest P14 / P15) the campaign block: only in the relinked all-in-one built
  * with the Synchronology (BANK_SYNC), so laid out by the relink; its mark in pcm_feed_a's dead tail where sg_apply was

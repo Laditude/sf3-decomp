@@ -91,6 +91,8 @@ s32 split_apply(u8 *rec, const SplitVar *vars, s32 nvars);
 #define SP_AT_RESUME    0x060C5DF0      /* in 0x060C5DEC's, to 0x060C60F8 (su_keep's packed mark 0x060C6104 above) */
 #define SP_AT_CUT       0x060C64A8      /* in 0x060C644C's, to 0x060C6800 (after TURN_ORDER_STRIP's x039_ts_marks) */
 #define SP_AT_ALT       0x060C6800      /* (22 Dec 2026, wfp2) in 0x060C6764's, after x039_split_cut's room (to x039_bc_sort's pin) */
+#define SP_AT_MODLOAD   0x060C68A8      /* (22 Dec 2026, wfp5: T4a, sync_fast.h MOD_LOAD) after x039_split_alt's room */
+#define SP_AT_MODSUMS   0x060C693C      /* (wfp5: T4a) x039_mod_load's sums (24 bytes, baked), to x039_bc_sort's pin */
 #ifndef SPLIT_X039
 #define x039_split_begin    CALLF(SP_AT_BEGIN, u8 *, (void))
 #define x039_split_resume   CALLF(SP_AT_RESUME, void, (u8 *))

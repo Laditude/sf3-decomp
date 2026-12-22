@@ -4272,7 +4272,71 @@ def bake_dirs(tmp, rep):
         rep.append(f"_BANK{b}.BIN: {key or 'the root'}'s directory table baked in ({len(tab) // 12} entries at {at})")
         if b == 0: head0 = body[:BUFFER_BYTES]
     bank_prefill(t1, img, ids, head0, rep)
+    bake_mod_sums(t1, img, ids, rep)
     open(f'{tmp} (Track 1).bin', 'wb').write(t1.raw)
+
+
+# (22 Dec 2026, wfp5: T4a, the Synchronology's faster switches; decomp/include/sync_fast.h) X039's x039_mod_sums: the Fletcher
+# pairs of the battle modules X002 may leave unread at the alternation's switches, in X002's order, and the builder's
+# placeholders the C leaves in their place ('MSU0'-'MSU5')
+MODSUM_FILES = (('X011.BIN', 0x1CD), ('X012.BIN', 0x1CE), ('X015.BIN', 0x1D1))
+MODSUM_HOLD = struct.pack('>6I', *range(0x4D535530, 0x4D535536))
+MODSUM_AT, X039_BASE, X039_ID = 0x060C693C, 0x060C0100, 0x1E1      # (split.h SP_AT_MODSUMS; x039_map.json)
+
+
+def mod_sum(data):
+    """x039_mod_load's pair of a file's bytes: a starts at the byte count; each big-endian longword added to a, then a to b
+    (32-bit); a last partial longword is not summed"""
+    a, b = len(data), 0
+    for (w,) in struct.iter_unpack('>I', data[:len(data) & ~3]):
+        a = (a + w) & 0xFFFFFFFF
+        b = (b + a) & 0xFFFFFFFF
+    return a, b
+
+
+def bake_mod_sums(t1, img, ids, rep):
+    """(T4a) the Synchronology's all-in-one (SYNC; not a data-only run, whose X039 is no code): the pairs of X011, X012 and
+    X015 as the image has them after the layout and every pass written over the placeholders in each copy of X039 on the
+    disc (each directory's record of it). The files are the root's, which S1's and S2's directories name by the same ids
+    (no bank swaps them: checked). Without the placeholders at SP_AT_MODSUMS the build stops: the C and the builder differ"""
+    if not SYNC or dataonly.on(): return
+    import build_disc
+    pairs = []
+    for name, fid in MODSUM_FILES:
+        if ids.get(name) != fid: sys.exit(f'bake_mod_sums: {name} is the root\'s id {ids.get(name)}, not 0x{fid:X} (x039_mod_load reads it by that id)')
+        r = img.dirs[None][fid]
+        lba, size = build_disc.rec_extent(r), build_disc.rec_size(r)
+        for key in ('S1', 'S2'):                        # (the runtime sums as many bytes as the bank's table gives: another
+            q = img.dirs.get(key)                       # file there is never left out, but none is expected)
+            if q is None or len(q) <= fid or build_disc.rec_size(q[fid]) != size:
+                rep.append(f'x039_mod_sums: {key}\'s directory does not name {name} ({size} bytes) at {fid}: never left out there')
+        for b in (1, 2):                                # no bank's swap list names the file (banks.h BankFile: swaps, swaps_at)
+            h = img.read(build_disc.rec_extent(img.dirs[None][ids[f'_BANK{b}.BIN']]), HEAD)
+            hd = struct.unpack_from('>IHBB4BI6H14I', h, 0)
+            sw = img.read(build_disc.rec_extent(img.dirs[None][ids[f'_BANK{b}.BIN']]), hd[15 + 2] + 4 * hd[12])
+            if any(struct.unpack_from('>H', sw, hd[15 + 2] + 4 * k)[0] == fid for k in range(hd[12])):
+                sys.exit(f'bake_mod_sums: _BANK{b}.BIN swaps {name}: its sums would be another file\'s')
+        pairs += mod_sum(img.read(lba, size))
+        if size & 3: rep.append(f'x039_mod_sums: {name} is {size} bytes, not whole longwords: its last {size & 3} not summed')
+    sums = struct.pack('>6I', *pairs)
+    done = set()
+    for key in img.dirs:
+        n = img.ids(key).get('X039.BIN')
+        if n is None: continue
+        r = img.dirs[key][n]
+        lba, size = build_disc.rec_extent(r), build_disc.rec_size(r)
+        if lba in done: continue
+        data = bytearray(img.read(lba, size))
+        at = MODSUM_AT - X039_BASE
+        if data[at:at + 24] != MODSUM_HOLD or data.count(MODSUM_HOLD) != 1:
+            sys.exit(f'bake_mod_sums: X039 ({key or "the root"}, sector {lba}) has no placeholders at 0x{MODSUM_AT:08X} (x039.c x039_mod_sums)')
+        data[at:at + 24] = sums
+        for k in range(at // 2048, (at + 23) // 2048 + 1):
+            t1.write(lba + k, bytes(data[2048 * k:2048 * k + 2048]))
+        done.add(lba)
+    if not done: sys.exit('bake_mod_sums: no X039.BIN on the image')
+    rep.append('x039_mod_sums: ' + ', '.join(f'{n} {pairs[2 * i]:08X} {pairs[2 * i + 1]:08X}' for i, (n, _) in enumerate(MODSUM_FILES))
+               + f' baked into X039 ({len(done)} cop{"y" if len(done) == 1 else "ies"} on the disc; T4a)')
 
 
 def snow_pc():

@@ -11,7 +11,16 @@
  * fix X002 does not read ahead there (SYNC_W1_NOW); the emblem's overlay reads ahead itself once its own reads are done
  * (emblem.c, `ahead`), during its picture's fade-in and display, so the three files are in the CD block's buffer when X002
  * loads them after it. Not the PC's (its reads take no time; X002 reads ahead there as before).
- */
+ *
+ * T4a (wfx1 2.5): a battle switch of the alternation reads the battle set again (X002: the bank changed, `set` -1), but
+ * X011, X012 and X015 are the same files in both scenarios' banks, and after a battle their bytes in RAM are mostly still the
+ * file's (X015 can differ by 7 bytes: a check is needed). X002 queues the battle set through X039's x039_mod_load (MOD_LOAD:
+ * one call address for all six, X002's room), which queues each file as 1ST's s1st_queue_load does, except that while both
+ * battles are on (W4 done, no end yet: the alternation's window, as x039_split_alt's) it leaves out X011, X012 or X015 when
+ * the bytes where it goes already give the file's Fletcher pair, baked into X039 after the image's layout (x039.c
+ * x039_mod_sums; not in the bank head the plan named: S2's resident part has 32 bytes left; S1's and S2's banks read the same
+ * three files). Any other time, or any byte differing, the load is made as before. About 86 KB summed
+ * through the cache-through mirror: about one frame. Not the PC's (its reads take no time: T-PC1 is the PC's own) */
 #ifndef SYNC_FAST_H
 #define SYNC_FAST_H
 #include "banks.h"
@@ -29,6 +38,15 @@
 #else
 #define SYNC_W1_ON          0
 #define SYNC_W1_NOW()       0
+#endif
+
+#if BANK_SYNC && OPT_SCENARIO_BANKS && OPT_SPLIT_BATTLE && !defined(BANKS_SELF) && !defined(PLATFORM_PC)
+#define SYNC_T4A_ON         1
+#include "split.h"                     /* SP_AT_MODLOAD: X039 x039_mod_load (x039_map.json) */
+#define MOD_LOAD            CALLF(SP_AT_MODLOAD, void, (s32, u32))
+#else
+#define SYNC_T4A_ON         0
+#define MOD_LOAD            s1st_queue_load
 #endif
 
 #endif
