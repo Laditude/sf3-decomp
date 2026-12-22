@@ -33,15 +33,15 @@ def header():
     h = {k: int(re.search(r'#define\s+' + k + r'\s+(0x[0-9A-Fa-f]+|\d+)', t).group(1), 0)
          for k in ('CART_CODE_ADDR', 'CART_CODE_BYTES', 'CART_SS_EXT_BYTES', 'CART_CODE_MAGIC', 'CART_CODE_VERSION', 'CART_CODE_HDR', 'CART_TEST_COPY')}
     body = re.search(r'#define\s+CART_FUNCS\(X\)((?:[^\n]*\\\n)*[^\n]*)', t).group(1)
-    # (xit2, 22 Dec 2026) a switch's own entries (CART_FUNCS_<NAME>(X), defined under `#if OPT_<SWITCH>` with an empty #else): in the list
-    # when the build's flags turn the switch on (hybrid.CFLAGS, HYBRID_EXTRA_CFLAGS included)
+    # (xit2, 22 Dec 2026) a switch's own entries (CART_FUNCS_<NAME>(X), defined under `#if OPT_<SWITCH>` (`&& !defined(PLATFORM_PC)`: the
+    # PC has no code block) with an empty #else): in the list when the build's flags turn the switch on (hybrid.CFLAGS, HYBRID_EXTRA_CFLAGS included)
     on = {m.group(1) for m in (re.match(r'-D(OPT_\w+)(?:=(.*))?$', f) for f in hybrid.CFLAGS) if m and m.group(2) not in ('0',)}
     h['funcs'] = []
     for name, sub in re.findall(r'\bX\((\w+)\)|\b(CART_FUNCS_\w+)\(X\)', body):
         if name:
             h['funcs'].append(name)
             continue
-        d = re.search(r'#if\s+(OPT_\w+)\s*\n#define\s+' + sub + r'\(X\)([^\n]*)\n#else\s*\n#define\s+' + sub + r'\(X\)\s*\n#endif', t)
+        d = re.search(r'#if\s+(OPT_\w+)(?:\s*&&\s*!defined\(PLATFORM_PC\))?\s*\n#define\s+' + sub + r'\(X\)([^\n]*)\n#else\s*\n#define\s+' + sub + r'\(X\)\s*\n#endif', t)
         if not d: sys.exit(f'cart_map.h: {sub} is not `#if OPT_X` / #define / #else / empty #define / #endif')
         if d.group(1) in on: h['funcs'] += re.findall(r'\bX\((\w+)\)', d.group(2))
     h['CART_CODE_RUN'] = h['CART_CODE_ADDR'] & 0x0FFFFFFF

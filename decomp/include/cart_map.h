@@ -182,8 +182,9 @@ _Static_assert(1528 <= CART_SPELL_ROWS_BYTES && 544 + 60 <= CART_SKILL_STATE_BYT
     CART_FUNCS_ITEMS(X)         /* 30 (xit2, 22 Dec 2026) with OPT_EXTENDED_ITEMS only: cart_item_block (below) */
 
 /* (xit2, 22 Dec 2026) an entry only a switch's build has: CART_FUNCS's last, so a build without the switch keeps its table and block as
- * before (byte-identical). cart_build.py reads the #if below for the build's list. Entries appended later go before it */
-#if OPT_EXTENDED_ITEMS
+ * before (byte-identical). cart_build.py reads the #if below for the build's list. Entries appended later go before it. The PC has no
+ * code block and keeps the switch off (item_block.h ITEM_BLOCK_ON): its run-time switch model cannot follow a macro with a value per arm */
+#if OPT_EXTENDED_ITEMS && !defined(PLATFORM_PC)
 #define CART_FUNCS_ITEMS(X)     X(cart_item_block)      /* Extended items' block read into CART_ITEMS and its header checked (item_block.h item_block_load; x002_main is the hook) */
 #else
 #define CART_FUNCS_ITEMS(X)
