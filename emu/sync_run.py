@@ -365,8 +365,8 @@ def main():
     ap.add_argument('--switch-black', action='store_true', help='(22 Dec 2026, wfp5: phase 5, the faster switches) every switch '
                     '(the chain, the ends, the retry, the alternation): from the frame its done bit is seen, the frames whose '
                     'picture is black (level under 3) until the picture is lit for 30 frames (or 6,000 frames), and slot 0\'s music '
-                    'id (1ST 0x06023850) at each change until 600 frames after that: the song\'s start against the fade-in; a '
-                    'table in the report, a SWBLACK line in the log')
+                    'id (1ST 0x06023850) at each change until 600 frames after that: the song\'s start against the fade-in; the '
+                    'SEQ group (0x0602831C) at each change: a SEQ read (T7); a table in the report, a SWBLACK line in the log')
     ap.add_argument('--alt-shots', type=int, default=2, help='(wfp2) pictures (the round\'s end, the black, the other battle '
                     'lit) of the first N alternation switches each way, and their states with --states')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
@@ -566,6 +566,9 @@ def main():
         cur = h.r32(0x06023850)
         if cur != m_['cur']:
             m_['snd'].append((f, cur if cur < 0x80000000 else cur - 0x100000000)); m_['cur'] = cur
+        g_ = h.r32(0x0602831C)                               # (T7) the group whose SEQ is loaded: a change is a SEQ read
+        if g_ != m_['grp']:
+            m_['grps'].append((f, g_ if g_ < 0x80000000 else g_ - 0x100000000)); m_['grp'] = g_
         if m_['lit_at'] is None:
             fr0 = getattr(h, 'frame', None)
             lu = picture_level(fr0, h.pixfmt)[0] if fr0 else -1.0
@@ -582,7 +585,8 @@ def main():
             say(f'  frame {f}: SWBLACK {m_["name"]}: the done bit at {m_["sw"]}, ' +
                 (f'lit from {m_["lit_at"]} ({m_["lit_at"] - m_["sw"]} frames, {m_["dark"]} black)' if m_['lit_at'] > 0 else
                  f'NOT lit within 6,000 frames ({m_["dark"]} black)') +
-                '; music ' + (', '.join(f'{v:#x} at {fr_}' for fr_, v in m_['snd']) or 'unchanged'))
+                '; music ' + (', '.join(f'{v:#x} at {fr_}' for fr_, v in m_['snd']) or 'unchanged') +
+                f'; SEQ group {m_["grp0"]}' + (' -> ' + ', '.join(f'{v} at {fr_}' for fr_, v in m_['grps']) if m_['grps'] else ' kept'))
 
     def alt_on(d):
         return alt_both is not None and alt_both in d and alt_end not in d
@@ -1281,7 +1285,9 @@ def main():
         if len(snap.done) != len(prev.done):
             if a.switch_black:                               # (wfp5) a measure still open is closed as it stands
                 if swm[0] is not None: sw_tab.append(dict(swm[0], cut=True))
-                swm[0] = dict(name='?', sw=f, dark=0, lit=0, d0=None, lit_at=None, snd=[], cur=h.r32(0x06023850))
+                g0_ = h.r32(0x0602831C)
+                swm[0] = dict(name='?', sw=f, dark=0, lit=0, d0=None, lit_at=None, snd=[], cur=h.r32(0x06023850), grps=[],
+                              grp=g0_, grp0=g0_ if g0_ < 0x80000000 else g0_ - 0x100000000)
             k = done
             sw = sws[k] if k < len(sws) else None
             new = [d for d in snap.done if d not in prev.done]
@@ -1613,14 +1619,15 @@ def main():
             if swm[0] is not None: sw_tab.append(dict(swm[0], cut=True))
             md.write('\n## Every switch: black and the song (phase 5, --switch-black)\n\n'
                      '| Switch | Done bit (frame) | First black | Black frames | Lit (frame) | Done bit to lit | Music changes '
-                     '(frame: id) | Last music change - lit |\n|---|---|---|---|---|---|---|---|\n')
+                     '(frame: id) | Last music change - lit | SEQ group (1ST 0x0602831C) |\n|---|---|---|---|---|---|---|---|---|\n')
             for x in sw_tab:
                 lit_ = x['lit_at'] if x['lit_at'] and x['lit_at'] > 0 else None
                 last_ = x['snd'][-1][0] if x['snd'] else None
                 md.write(f'| {x["name"]}{" (cut short)" if x.get("cut") else ""} | {x["sw"]} | {x["d0"]} | {x["dark"]} | '
                          f'{lit_ or "not lit"} | {lit_ - x["sw"] if lit_ else "-"} | '
                          f'{"; ".join(f"{fr_}: {v:#x}" for fr_, v in x["snd"]) or "-"} | '
-                         f'{last_ - lit_ if lit_ and last_ is not None else "-"} |\n')
+                         f'{last_ - lit_ if lit_ and last_ is not None else "-"} | '
+                         f'{x["grp0"]}{" -> " + ", ".join(f"{v} ({fr_})" for fr_, v in x["grps"]) if x["grps"] else " kept"} |\n')
         if alt_tab or n_alt[0]:                              # (22 Dec 2026, wfp2) the waterfall's alternation
             byn = {}
             for x in alt_tab: byn.setdefault(x['name'], []).append(x)
