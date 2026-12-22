@@ -1,5 +1,8 @@
-"""Quick check (builder, for development): boot an image headless in the project's own Beetle host (emu/libretro_host.py,
-the core and BIOS under Toolchain/libretro) and see whether it reaches the title screen.
+"""Quick check (builder): boot an image headless in the project's own Beetle host (emu/libretro_host.py) and see whether it
+reaches the title screen. The core and BIOS (22 Dec 2026, xqc1; emulator_files below): this PC's developer folder
+(Toolchain/libretro) while SF3_NO_DEV_TOOLCHAIN is not 1 and the folder is there; otherwise the player's own RetroArch (the
+Beetle Saturn core of the emulator settings or detect_retroarch, the BIOS from its system folder), only read. When that core
+or BIOS file is missing the check does not run and says what it needs (FAIL line, exit 2).
 
     python -I tools/builder/boot_check.py IMAGE.cue [--frames 3600] [--debug-byte] [--scene N]
 
@@ -28,11 +31,108 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import wording
 
 REPO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-sys.path.insert(0, os.path.join(REPO, 'emu'))
+EMU = os.path.join(REPO, 'emu')
+if __name__ == '__main__': sys.path.insert(0, EMU)      # (22 Dec 2026) imported (server.py), emu/ joins the path only for a run
+if os.path.join(REPO, 'tools') not in sys.path: sys.path.append(os.path.join(REPO, 'tools'))
 GS_PTR, DEBUG_BYTE = 0x0602A054, 0x06023A1E
 CARTS = {'none': 'None', '4mb': 'Extended RAM (4MB)'}      # Beetle's beetle_saturn_cart values (emu/banks_s1test.py's)
 BIOS_ROM = 0x00080000                                      # the Saturn BIOS ROM is 512 KB at 0x00000000 (mirrored at 0x20000000)
 RECORD_EXT = '.sf3sync.json'                                # recipes.RECORD_EXT
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# the core and the BIOS (22 Dec 2026, xqc1; PC Native's acceptance finding 1, Work/sf3pc/acc_saturn_images_r9.md)
+#
+# Developer: this PC's folder (build_paths.EMU['official_core'] and the 'system' folder beside it), as before, while
+# SF3_NO_DEV_TOOLCHAIN is not 1 and that core is there.
+# Setup or player (SF3_NO_DEV_TOOLCHAIN=1, or no developer folder): the player's own RetroArch, the one the Play button starts
+# (testplay.py): the emulator settings' core when the kind is retroarch, else the core detect_retroarch() finds; only the
+# Beetle Saturn core. The BIOS from RetroArch's system folder (retroarch.cfg's system_directory, else <RetroArch>\system);
+# the file is BIOS below. The developer folder is never looked at then.
+# The player's RetroArch is only read: saves go to a temporary folder, and the core gets a temporary system folder holding a
+# copy of just the BIOS file (check_files).
+
+CORE_NAMES = ('mednafen_saturn_libretro.dll', 'mednafen_saturn_libretro.so', 'mednafen_saturn_libretro.dylib')
+# The BIOS file (measured 22 Dec 2026, xqc1 jobs xqc1_bios, xqc1_bios2, xqc1_bios3, on the developer folder's core): Beetle Saturn
+# loads ONE file, by the region it emulates: mpr-17933.bin for North America, sega_101.bin for Japan; with only the
+# other file in the system folder it refuses the game. With region Auto Detect (the Host's default) it loaded mpr-17933.bin for
+# our images (IP area symbols JTUBKAEL) and also for a SYNTHETIC copy whose area symbols were 'J' only. So the player's check
+# runs with the region set to North America (REGION), and that file is what it needs, whatever a newer core's detection does.
+BIOS = 'mpr-17933.bin'
+REGION = 'North America'                                    # Beetle's beetle_saturn_region value
+
+
+def dev_core():
+    """this PC's core (build_paths.EMU['official_core']) when the developer folder may be used and is there, else None.
+    With SF3_NO_DEV_TOOLCHAIN=1 nothing of the folder is looked at"""
+    try: import build_paths
+    except ImportError: return None
+    if build_paths._flag(os.environ.get(build_paths.NO_DEV)): return None
+    core = build_paths.EMU['official_core']
+    return core if os.path.isfile(core) else None
+
+
+def retroarch_system_dir(folder):
+    """RetroArch's system folder: retroarch.cfg's system_directory (in the RetroArch folder) when it names one, else
+    <folder>\\system. RetroArch's own forms: "default" (= not set), a leading ':' (the RetroArch folder), '~' (home)"""
+    val = ''
+    try:
+        for ln in open(os.path.join(folder, 'retroarch.cfg'), encoding='utf-8', errors='replace'):
+            k, sep, v = ln.partition('=')
+            if sep and k.strip() == 'system_directory': val = v.strip().strip('"').strip()
+    except OSError:
+        pass
+    if not val or val.lower() == 'default': return os.path.normpath(os.path.join(folder, 'system'))
+    if val.startswith(':'): val = os.path.join(folder, val[1:].lstrip('\\/'))
+    val = os.path.expanduser(val)
+    return os.path.normpath(val if os.path.isabs(val) else os.path.join(folder, val))
+
+
+def player_emulator(settings=None):
+    """(core, RetroArch folder) of the player's own RetroArch: the emulator settings' core when the kind is retroarch, else
+    detect_retroarch()'s; ('', '') when there is none"""
+    import testplay
+    if settings is None:
+        import app_paths
+        settings = app_paths.load_settings()
+    em = settings.get('emulator') or {}
+    if em.get('kind') == 'retroarch' and em.get('core'):
+        folder = os.path.dirname(em['path']) if em.get('path') else os.path.dirname(os.path.dirname(em['core']))
+        return em['core'], os.path.normpath(folder)
+    f = testplay.detect_retroarch()
+    return (f['core'], os.path.normpath(f['folder'])) if f.get('found') and f.get('core') else ('', '')
+
+
+def emulator_files(cue=None, settings=None):
+    """-> {ok, source, core, system, bios, message}: the core and the system folder the check runs with. source 'developer'
+    (this PC's folder) or 'player' (their RetroArch). ok False, with the plain message of what is needed, when the player's
+    RetroArch has no Beetle Saturn core or its system folder lacks the BIOS file the image needs"""
+    core = dev_core()
+    if core:
+        return {'ok': True, 'source': 'developer', 'core': core, 'system': os.path.join(os.path.dirname(core), 'system'),
+                'bios': BIOS, 'message': ''}
+    bios = BIOS
+    core, folder = player_emulator(settings)
+    out = {'ok': False, 'source': 'player', 'core': core, 'system': '', 'bios': bios}
+    if not (core and os.path.basename(core).lower() in CORE_NAMES and os.path.isfile(core)):
+        out['message'] = wording.t('msg.check.needs_beetle_core', bios=bios)
+        return out
+    system = retroarch_system_dir(folder)
+    out['system'] = system
+    if not os.path.isfile(os.path.join(system, bios)):
+        out['message'] = wording.t('msg.check.needs_bios', bios=bios, folder=system)
+        return out
+    out.update(ok=True, message='')
+    return out
+
+
+def check_files(files, tmp):
+    """(core, system folder) for the Host. The player's: a copy of just the BIOS file in TMP/system, so the core can neither
+    write to nor read anything else of their system folder"""
+    if files['source'] != 'player': return files['core'], files['system']
+    d = os.path.join(tmp, 'system'); os.makedirs(d, exist_ok=True)
+    shutil.copyfile(os.path.join(files['system'], files['bios']), os.path.join(d, files['bios']))
+    return files['core'], d
 
 
 def record_cart(cue):
@@ -73,12 +173,22 @@ def menu_state(h):
     return True, f'the BIOS menu text is in work RAM-H, the game state pointer is {gs:#x}'
 
 
-def check_menu(cue, frames=3600, cart='none', hook=None):
+def _host(Host, d, cart, files):
+    """the Host on FILES' core and system folder (emulator_files; None: this PC's, the Host's defaults), saves in D"""
+    opts = {'beetle_saturn_cart': CARTS[cart]}
+    if files is None: return Host(saves=d, options=opts)
+    core, system = check_files(files, d)
+    if files['source'] == 'player': opts['beetle_saturn_region'] = REGION     # the one BIOS file it needs (BIOS)
+    return Host(core=core, system=system, saves=d, options=opts)
+
+
+def check_menu(cue, frames=3600, cart='none', hook=None, files=None):
     """-> {passed, message, ...}: the game went back to the system menu (see --menu): the title was never reached, and at three
     checks 120 frames apart the state shows the menu (menu_state). hook(h, frame): optional, called every frame (tests only)"""
+    if EMU not in sys.path: sys.path.insert(0, EMU)
     from libretro_host import Host
     d = tempfile.mkdtemp(prefix='sf3menu')
-    h = Host(saves=d, options={'beetle_saturn_cart': CARTS[cart]})
+    h = _host(Host, d, cart, files)
     try:
         h.load_game(cue)
         seen, title, first, pcs, why = 0, False, None, [], ''
@@ -106,13 +216,14 @@ def check_menu(cue, frames=3600, cart='none', hook=None):
         shutil.rmtree(d, ignore_errors=True)
 
 
-def check(cue, frames=3600, saves=None, scene=None, cart=None):
+def check(cue, frames=3600, saves=None, scene=None, cart=None, files=None):
     """-> {passed, message, scene, entry, debug, frames, cart}; scene: wait for that scene instead of the title (no input);
-    cart: 'none' or '4mb' (None: the build record's, record_cart)"""
+    cart: 'none' or '4mb' (None: the build record's, record_cart); files: emulator_files' answer (None: this PC's folder)"""
+    if EMU not in sys.path: sys.path.insert(0, EMU)
     from libretro_host import Host, PAD
     cart = cart or record_cart(cue)
     d = saves or tempfile.mkdtemp(prefix='sf3boot')
-    h = Host(saves=d, options={'beetle_saturn_cart': CARTS[cart]})
+    h = _host(Host, d, cart, files)
     try:
         h.load_game(cue)
         title = None
@@ -161,14 +272,20 @@ def main():
                     'without the cartridge: the BIOS menu text is in RAM, the title never reached); use with --cart none')
     ap.add_argument('--cart', choices=sorted(CARTS), help='the 4 MB RAM cartridge in (4mb) or not (none); default: '
                     'what the image\'s build record says (needs_cart), else in')
+    ap.add_argument('--files', action='store_true', help='first print where the core and the BIOS come from')
     a = ap.parse_args()
     cart = a.cart or record_cart(a.cue)
+    files = emulator_files(a.cue)
+    if not files['ok']:                                  # the player's RetroArch lacks the core or the BIOS: no run
+        print('FAIL: ' + files['message'])
+        sys.exit(2)
+    if a.files: print(f"# {files['source']}: core {files['core']}, system {files['system']}, BIOS {files['bios']}", flush=True)
     if a.menu:
-        try: r = check_menu(a.cue, a.frames, cart)
+        try: r = check_menu(a.cue, a.frames, cart, files=files)
         except Exception as e: r = {'passed': False, 'message': f'the check could not run: {e}'}
         print(('PASS: ' if r['passed'] else 'FAIL: ') + r['message'] + f' (cartridge: {cart})')
         sys.exit(0 if r['passed'] else 1)
-    try: r = check(a.cue, a.frames, scene=a.scene, cart=cart)
+    try: r = check(a.cue, a.frames, scene=a.scene, cart=cart, files=files)
     except Exception as e: r = {'passed': False, 'message': wording.t('msg.check.the_check_could_not_run_e', e=e)}
     print(('PASS: ' if r['passed'] else 'FAIL: ') + r['message'] + ' ' + wording.t('msg.check.cart_none' if cart == 'none' else 'msg.check.cart_4mb')
           + ((' ' + wording.t('msg.check.debug_byte_debug', debug=r.get("debug"))) if a.debug_byte and 'debug' in r else ''))
