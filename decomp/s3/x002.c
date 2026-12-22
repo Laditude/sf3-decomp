@@ -665,8 +665,6 @@ ORIG(0x0602B374) s32 x002_load(u8 *buf)
 #if OPT_POISON_ELEMENT
     x002_poison_fill();                         /* (a game saved before the switch: the characters' Poison resistance) */
 #endif
-    if (OPT(SPLIT_BATTLE)) SPLIT_RST[0] = 0;    /* (22 Dec 2026, wfp3) the waterfall's restart copy is not saved (split.h): an
-                                                 * earlier game's is never applied to the one loaded */
     return r;
 }
 
@@ -861,7 +859,6 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
         SPLIT_REC[0] = 0;
         SPLIT_TMP[0] = 0;
         SPLIT_ARM = 0;
-        SPLIT_RST[0] = 0;                           /* (22 Dec 2026, wfp3) nor the waterfall's restart copy (split.h) */
     }
     r = CALLF(0x06078000, s32, (void))();
     *(s16 *)(GS + 16) = BANK_NEW_GAME_SCENE;        /* (banks.h: 0x2B, the PD Standalone's 14) */

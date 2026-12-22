@@ -63,7 +63,7 @@ that end's switch and leaves the next one of the chain as it was; the guide's du
 bank when there is one (after W4 the bank that is not the chain's next one plays its battle to its end).
 
 (22 Dec 2026, wfp2) The waterfall's alternation (the table's `alternation`, out of the chain: A1 out of S1's B15, A2 out of
-S2's B10, at each round's end from W4 until one battle is won; X039 x039_split_alt): a new done bit that is an alternation
+S2's B10, at each round's end from W4 until one battle is won; X007 x007_split_alt, X039's x039_split_alt until 22 Dec 2026): a new done bit that is an alternation
 switch is checked as a switch (every check above: the bank, its resume point, the held one, the forces, gold and flags) and
 leaves the chain's next as it was; X039 clears both alternation bits before its move (not a retry). Each one's record (the
 round's end) starts a measure: the switch's frame, the frames whose picture is black (picture_level under 3) and the frame

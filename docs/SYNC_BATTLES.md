@@ -801,9 +801,11 @@ alone to its end, so the ends E1 (B10 won first) and E1' + E2' (B15 won first) a
 - The table (`tools/sync/switch_table.py` ALTS): out of the chain like the ends (the JSON's `alternation`), armed by W4's bit
   (after 27); `banks_build.sync_blocks` writes them after the ends. sync_cuts.h: `SYNC_ALT_S1` / `SYNC_ALT_S2` (the bits),
   `SYNC_ALT_Sn_BATTLE` (the battle ids 0x0F and 0x32), `SYNC_ALT_MASK` (both bits in one done byte).
-- X007 (`x007_battle` at `loop:`, with the turn list done): one call, `x039_split_alt()` (split.h `SP_AT_ALT`); 1: result 61,
-  to `done:` (`x039_split_cut` writes the record, flag 0x10B: no healing).
-- X039 (`x039_split_alt`, pin 0x060C6800, 168 bytes, in the free part after `x039_split_cut`'s room): in the Synchronology
+- X007 (`x007_battle` at `loop:`, with the turn list done): `x007_split_alt()`, inline; 1: result 61, to `done:`
+  (`x039_split_cut` writes the record, flag 0x10B: no healing). (Until 22 Dec 2026 X039's `x039_split_alt`, pin 0x060C6800,
+  168 bytes, called by address; wfi1 moved it into X007: with it X039's relink found no free part for its last functions in
+  the all-in-one with the Synchronology and the owner's plan, wfi1_fitpre: 52 bytes left in 17 parts, the largest 4.)
+- The alternation's test (`x007_split_alt`): in the Synchronology
   with W4 done (`SYNC_FALL_BOTH`), in bank S1 with battle 0x0F or bank S2 with 0x32: with flag 0x109 set (the first pass after
   a round-end record was laid over the fresh set-up) flag 0x147, so slot 6 runs for the new round's first unit (the engine's
   own resume skips slots 5 and 6; B10's part B and C checks are its slot 6), and no move; else, unless round 0 (a battle's
@@ -842,7 +844,8 @@ was taken after a read watch (`emu/ram_watch.py`, the result in `WorkingFiles/de
 `ram_watch2.txt`): in an S1 battle (B15, 12,000 frames AI-led with combat scenes) and an S2 battle (B10, 20,000 frames), a
 battle-map menu and save in each, a save loaded from the title and a town (Dusty Church, 8,000 frames), nothing of the game
 wrote, read or ran there; the BIOS uses it at power-on only (frames 0-690 of a boot: its own clear, code and reads, before
-the game's first code), when no game exists. Not saved (WX3 pending); cleared at every new game and every load (x002.c).
+the game's first code), when no game exists. Not saved (WX3 pending); cleared at every new game and every load (the
+layer: banks.c `bank_new_game_arm`, `bank_after_load`; x002.c until 22 Dec 2026, when X002 had no room left).
 
 **The restart** (`sync_fall_retry`, sync_fall.h; X1BTL115 slot 10 with other 2, X1BTL210 slot 10 with other 1, while W4 is
 done and no end is, as before): no done bit changes; the home takes the restart copy (none: the home cleared, below); the

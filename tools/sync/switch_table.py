@@ -337,7 +337,7 @@ ENDS = [
 ]
 # (22 Dec 2026, wfp2: the waterfall's phase 2; the owner's order, "from this point, alternate between S1 and S2 at the end of
 # every round"; the spec's step 9) the alternation: two switches out of the chain, one out of each battle at its round's end
-# (X039's x039_split_alt, called by X007 at `loop:` with the turn list done, moves to scene HOLD_KEY with the record armed:
+# (X007's x007_split_alt (X039's x039_split_alt until 22 Dec 2026), at `loop:` with the turn list done, moves to scene HOLD_KEY with the record armed:
 # X007 ends the battle, 61, and keeps it), into the other bank at its resume point, the leaving bank held at its battle
 # (BANK_TR_HOLD: it comes back from its record at the next round's start). Armed once W4 (ENDS_AFTER) has fired, like the ends;
 # X039 clears both done bits (one byte: ALT_BYTE) before each move, so each fires every round; once one battle is won
@@ -1137,10 +1137,10 @@ def write_cuts(t, path):
           f'#define SYNC_FALL_END2        {r["ends"][1]:3d}',
           f'#define SYNC_FALL_S2_SCENE    {r["hold"][0]:3d}   /* {r["out"]}\'s place after a restart (WO3 B): battle B10\'s start */',
           f'#define SYNC_FALL_S2_ENTRY    {r["hold"][1]:3d}']
-    if t.get('alternation'):                             # (22 Dec 2026, wfp2) the alternation (x039.c x039_split_alt)
+    if t.get('alternation'):                             # (22 Dec 2026, wfp2) the alternation (x007.c x007_split_alt)
         al = {a_['name']: a_ for a_ in t['alternation']}
         bt = sorted(a_['seq'] for a_ in t['alternation'])
-        L += ['/* (22 Dec 2026) the waterfall\'s alternation (x039.c x039_split_alt): at a round\'s end in battle SYNC_ALT_Sn_BATTLE of',
+        L += ['/* (22 Dec 2026) the waterfall\'s alternation (x007.c x007_split_alt): at a round\'s end in battle SYNC_ALT_Sn_BATTLE of',
               ' * bank Sn the move to 255 fires switch SYNC_ALT_Sn (out of the chain, armed by SYNC_FALL_BOTH); both bits cleared',
               ' * before each move (done byte SYNC_ALT_S1 >> 3, mask SYNC_ALT_MASK) */']
         for nm, sn in (('A1', 'S1'), ('A2', 'S2')):
