@@ -175,6 +175,8 @@ def main():
     at_save, g_save, u_save = cb(), gs(0, 0x120), units()
     home_s, rst_s = h.read(0x060C6D4C, 1600), h.read(0x06001640, 1600)     # (wfw1) split.h SPLIT_REC_ADDR, SPLIT_RST_ADDR
     before = {n: v['data'] for n, v in r.bram().items()}
+    say(f'the memory before the save: ' + ', '.join(f'{n_} {len(v_)} bytes' for n_, v_ in sorted(before.items())))
+    place_s, places_at = b'', SP.PLACES
     saved = _save(r, before)
     check(saved, 'the battle map menu\'s Save wrote a file to the Saturn\'s memory')
     if not saved: return finish(out)
@@ -207,6 +209,10 @@ def main():
               and h.read(buf + cont_[0][3] + 4, 3200) == home_s + rst_s,
               'the file\'s continuation block is version 2, 3,200 bytes: the home and the restart copy as they were at the save')
         check(rst_s[0] == 2 and rst_s[4] == 0x0F, f'the restart copy at the save is B15\'s (byte 0 {rst_s[0]}, battle {rst_s[4]:#x})')
+        place_s = h.read(buf + SP.PLACE_AT, 24).split(bytes(1))[0]
+        places_at = SP.PLACES_BIG if size > 24344 else SP.PLACES   # (save_unified.h SU_BIG: the file over the buffer)
+        bf_ = SP.bram(h)[1]
+        say(f'the memory after the save: ' + ', '.join(f'{n_} {v_.get("size")} bytes' for n_, v_ in sorted(bf_.items())))
     camp_blk = [x for x in blocks if x[0] == 2]
     check(bool(camp_blk) and camp_blk[0][2] == SP.CAMP_BYTES and h.read(buf + camp_blk[0][3] + 4, SP.CAMP_BYTES) == at_save,
           f'the file carries the campaign block (id 2, {SP.CAMP_BYTES} bytes) equal to the layer\'s at the save, the mark in it')
@@ -266,6 +272,16 @@ def main():
                      struct.unpack('>H', h.read(SP.RECS + 76 * i + 74, 2))[0]) for i in range(n)]
             say(f'Continue\'s list (frame {f}): {rows}')
             check(any(x[0] == name and x[1] == want & 0xFFFF for x in rows), f'Continue lists {name} with the word {want:#x}')
+            if a.waterfall:                                  # (wfw1, WX3 A) the place names where the build keeps them
+                for i_ in range(n):
+                    rr_ = h.read(SP.RECS + 76 * i_, 76)
+                    if rr_[:11].split(bytes(1))[0].decode('ascii', 'replace') != name: continue
+                    pl_ = h.read(places_at + 24 * (rr_[26] - 1), 24).split(bytes(1))[0] if rr_[26] else b''
+                    o_ = SP.PLACES if places_at != SP.PLACES else SP.PLACES_BIG
+                    po_ = h.read(o_ + 24 * (rr_[26] - 1), 24).split(bytes(1))[0] if rr_[26] else b''
+                    say(f'the place shown for {name}: {pl_!r} (record +26 {rr_[26]}, names at {places_at:#x}; at {o_:#x}: {po_!r}); '
+                        f'the file\'s: {place_s!r}')
+                    check(bool(place_s) and pl_ == place_s, f'Continue\'s list keeps {name}\'s place name ({place_s!r}) at {places_at:#x}')
             r.tap('B', 10)
             continue
         if listed is not None and f > listed + 100:

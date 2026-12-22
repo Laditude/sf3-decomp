@@ -661,6 +661,8 @@ def main():
                 if song_st[k_] is not None:
                     song_st['rows'].append((f, cb_, sc_, nm_, v_))
                     say(f'  frame {f}: SONG {nm_} {song_st[k_]:#x} -> {v_:#x} (bank {cb_} scene {sc_})')
+                else:
+                    say(f'  frame {f}: SONG {nm_} at the start {v_:#x} (bank {cb_} scene {sc_})')
                 song_st[k_] = v_
 
     def step(buttons):

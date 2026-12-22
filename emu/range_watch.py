@@ -6,7 +6,8 @@ A free-space claim for a range must hold for its readers as well as its writers.
                                                                           --from: the marks and the log start over at run call N, so that the boot is left out)
 
 The marks accumulate from the reset; the write log is drained every frame (window LO-HI). OUT.txt: one line per kind with the addresses
-marked (runs of bytes), then the writes (frame, pc, address, value). Exit status 0: nothing read and nothing written in the range."""
+marked (runs of bytes), then the writes (frame, pc, address, value). Exit status 0: nothing read and nothing written in the range.
+(wfw1) RANGE_WATCH_DUMP=PATH: every write in the range into PATH, a line each as the writes above (the frame, the log's 5 words)."""
 import sys, os, runpy, ctypes as C
 
 CORE = os.environ.get('SF3_WRITES_CORE', 'P:/sf3-toolchain/beetle-saturn-writes/mednafen_saturn_writes_libretro.dll')
@@ -92,6 +93,9 @@ def main():
             pf = {}
             for x in w: pf.setdefault('0x%08X' % x[2], set()).add(x[0])
             _j.dump({k: sorted(v) for k, v in pf.items()}, open(outp + '.pcf.json', 'w', encoding='utf-8'))      # the frames each writing instruction wrote in
+            if os.environ.get('RANGE_WATCH_DUMP'):              # (22 Dec 2026, wfw1) every write, as the lines below: the frame, then
+                with open(os.environ['RANGE_WATCH_DUMP'], 'w', encoding='utf-8') as fd:   # the log's 5 words (2nd the pc, 3rd the address)
+                    for x in w: fd.write('%d %s\n' % (x[0], ' '.join('%08X' % v for v in x[1:])))
             lines += ['  f%d %s' % (x[0], ' '.join('%08X' % v for v in x[1:])) for x in w[:40]]
             open(outp, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
             print('\n'.join(lines[:8]), flush=True)
