@@ -962,11 +962,13 @@ static s32 bank_transition(u32 from, u32 to)
         /* (the Synchronology) any move out of `from` for BANK_TR_ANY; only once the switch before it has fired */
         if (t->from != from || (t->to != to && t->to != BANK_TR_ANY)) continue;
         if ((f = t->after) && !(c->done[((f - 1) & (BANK_TRANSITIONS - 1)) >> 3] & BIT8(f - 1))) continue;
-#else
-        if (t->from != from || t->to != to) continue;
-#endif
         if (c->done[t->done >> 3] & BIT8(t->done & 7)) continue;
-#if !BANK_SYNC
+#else
+        /* (one #if BANK_SYNC / #else group, not an #if !BANK_SYNC of its own: SF3PC's runtime switches write this function
+         * per combination of its declarations' condition, BANK_SYNC, and resolve only that condition's groups in it; a
+         * group on !BANK_SYNC stayed a runtime `if` and compiled flag1 against BankSyncTransition, wfi1_pcc 22 Dec 2026) */
+        if (t->from != from || t->to != to) continue;
+        if (c->done[t->done >> 3] & BIT8(t->done & 7)) continue;
         if ((f = t->flag1) && !(FLAGS[((f - 1) & 0xFFF) >> 3] & BIT8((f - 1) & 7))) continue;
 #endif
 #if BANK_SYNC
