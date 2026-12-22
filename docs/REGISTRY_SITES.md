@@ -3,7 +3,7 @@
 Step B1 of the Definitive milestone (11 Nov 2026; `STRUCTURE.md` §3a, §9). The registries (`REGISTRY.md`) give every
 item and character an id, and `tools/registry/gen_headers.py` writes the named constants to
 `decomp/include/registry_items.h` and `registry_chars.h`. `registry_chars.h` is included since 9 Dec 2026 (by `char_ext.h`, phase 1 of
-the Extended characters); `registry_items.h` not yet. This file lists the C
+the Extended characters); `registry_items.h` through banks.h, and since 21 Dec 2026 (the Extended items' step 1) by save_unified.h and weapon_colours.h too. This file lists the C
 that will include them: every place that encodes the item count or id width, or the character count. With the
 registry options off, every constant keeps the original's value, so wiring a site in changes no build.
 
@@ -45,6 +45,17 @@ X032's copy of the icon-menu library (`x032_icon_label`, `x032_desc`) adds 0x51C
 Other `0x1FF` in the C is not an item: X002's warp table (scene ids), 1ST's sound ids, X014's number print, and the
 512-entry loops of the scene library.
 
+**Done (21 Dec 2026, xit1: the Extended items' step 1).** Every item-id mask in the module C and the shared headers is
+`& ITEM_ID_MASK` (also `&= ITEM_ID_MASK` and `& ~ITEM_ID_MASK`): 172 lines, counted on main 8ebdb46b. Beside the table's
+modules (whose counts have grown since 11 Nov) they include sites written since: bprep.c (7: the Battle Preparation's
+depot), bestiary.c (7: a monster's items and drop), x014.c and x044.c (2 each: the Silver Beak's combat look), banks.c (2:
+the PC's store counts), the PD's X026 (2) and the headers banks.h (`BANK_ITEM_OPEN`, which also names the id limit
+`ITEM_ID_LIMIT`), damage_estimate.h, save_unified.h (`su_widen_body`), weapon_colours.h and wide_spells.h (`SPELL_ITEM`).
+Left as they are: comments, the non-item `0x1FF` above (X002's warp table, 1ST's sound ids, X014's polygon count,
+town_song.h's warp walk, X018's flag bytes), X032's unmasked sites, and the scene C of all four discs (about 127 `0x1FF`
+hits in 45 files on 8 Dec; at the 512 step the mask is the same, so nothing there needs it). Objects byte-identical (the
+macro is `0x1FF`).
+
 ### 1.2 The item count (300): must follow `ITEM_COUNT`
 
 | Site | Line | Expression | What |
@@ -55,6 +66,12 @@ Other `0x1FF` in the C is not an item: X002's warp table (scene ids), 1ST's soun
 | x026_depot_count@0x0607CDC4 | x026.c:2041/2044 | `k <= 0x12B` (2 loops) | the depot's list |
 | x046_weapon_item@0x06041414 | x046.c:279 | `i <= 0x12B`, else 0x12C | debug: the first item of a weapon type |
 | x018_items@0x06088D90 | x018.c:540/546/567 | `1..0x12B` | debug: the item menu ("Itm") |
+
+(21 Dec 2026, xit1) The deals and depot loops read `BANK_ITEM_LAST` since the banks (12 Nov). x002_rare_init, x002_count and
+x002_count_set now name their numbers: S3's table (`ITEM_COUNT_REFERENCE`, `ITEM_ROWS_REFERENCE`, `ITEM_RARE_FIRST_REFERENCE`,
+`ITEM_COUNTS_BYTES_REFERENCE`, the tables' `ITEM_*_REFERENCE` addresses) and `BANK_ITEM_FIRST` for "past item 299". banks.h's
+`BANK_ITEM_ROWS_N`, `BANK_ITEM_LAST` and `BANK_X026_ITEM_ICONS` follow `BANK_ITEM_COUNT` (318; 512 with `OPT_EXTENDED_ITEMS`).
+The two debug sites stay at S3's 0x12B.
 
 ### 1.3 Tables and buffers sized by the count
 

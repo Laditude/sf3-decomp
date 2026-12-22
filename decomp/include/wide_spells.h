@@ -126,7 +126,7 @@ typedef u8 spell_t;
 #endif
 
 /* the spell of an item row e (the row of item word `kind`, masked 0x1FF): row +0x16 and the PC's high byte */
-#define SPELL_ITEM(e, kind)         SPELL_XGET(SPELL_PL_ITEM, (kind) & 0x1FF, &(e)[22])
+#define SPELL_ITEM(e, kind)         SPELL_XGET(SPELL_PL_ITEM, (kind) & ITEM_ID_MASK, &(e)[22])
 
 /* a spell's menu icon offset (X011, X021, X026, X032): the module's table of 75, the PC's table (PC_SZ_SPELL_ICONS) from id 75 */
 #define SPELL_ICON_OFS(table, id)   WIDE_SEL(SPELLS, (table)[id], ((u32)(id) >= 75u ? ((const u32 *)PC_SZ_SPELL_ICONS)[(u32)(id)] : (table)[id]))

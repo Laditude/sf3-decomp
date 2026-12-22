@@ -1118,7 +1118,7 @@ ORIG(0x060392CC) s32 x003_code(void)
 #endif
 /* the mark resolved to S3's message without the banks' text table (no item past 299 then): the names 0x51C + id, the
  * descriptions 0x3A6 + id */
-#define WR_PLAIN_OPEN(msg)  ((msg) = ((msg) & 0x1FF) + ((msg) & 0x200 ? 0x3A6 : 0x51C), 0u)
+#define WR_PLAIN_OPEN(msg)  ((msg) = ((msg) & ITEM_ID_MASK) + ((msg) & 0x200 ? 0x3A6 : 0x51C), 0u)
 
 /* (17 Nov 2026) in the scenarios' images with the Extended monster list, x003_open and x003_open2 ask one helper for a
  * mark's text (x003_mark_at) instead of each holding the three look-ups: X003's code then ends before the scenarios'
@@ -1160,7 +1160,7 @@ ORIG(0x060392F0) void x003_open(s32 msg)
 #if OPT_WEAPON_RANK
     u32 one = 1;                  /* the open flag: with a weapon's description mark its ranks to add (WR_ARMED) */
     if (ITEM_MARK(msg) && (msg & 0x200)) {
-        p = x002_item_row(msg & 0x1FF);
+        p = x002_item_row(msg & ITEM_ID_MASK);
         if ((u32)(p[2] - 10) < 90) one = 1 | WR_ARMED | p[8] << 16 | p[9] << 24;
     }
 #define ONE one
@@ -1626,7 +1626,7 @@ ORIG(0x060398B4) s32 x003_expand(void)
             x003_msg_to(x003_arg_take(3) + 0x19F, w);
             goto put;
         } else if (code == 20) {
-            x003_msg_to((x003_arg_take(2) & 0x1FF) + BANK_ITEM_NAME_MSG, w);
+            x003_msg_to((x003_arg_take(2) & ITEM_ID_MASK) + BANK_ITEM_NAME_MSG, w);
 #if TI_NAME_END
             /* a cursed name's end {8, 0xFFFE} (tools/text/item_text.py mode 2) = the colour before its purple: the
              * message's last colour code, else left for x003_print_codes (its entry colour) and the stream (7) */

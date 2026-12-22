@@ -429,7 +429,7 @@ ORIG(0x0608A28C) s32 x017_icon(u32 win, s32 *rec, s32 id, s32 x, s32 y, s32 kind
 {
     s32 k = (s8)kind, e = (s8)extra, idx, blank = 0, sz;
     u32 src = 0;
-    idx = k == 0 || k == 3 ? id & 0x1FF : id;
+    idx = k == 0 || k == 3 ? id & ITEM_ID_MASK : id;
     if (k < 0 || k > 7) return -1;
     rec[3] = x;
     rec[4] = y;
@@ -1136,7 +1136,7 @@ ORIG(0x06089A94) s32 x017_worn_view(u32 win, s32 unit, s32 mode, s32 flag)
     for (k = 0; k <= 1; k++) {
         if (it[k]) {
             x017_icon(win, (s32 *)(SPR_EQ + 28 * k), it[k], x, y + 24 * k, (s8)mode, on);
-            x003_text_at(BANK_ITEM_NAME_MSG + (it[k] & 0x1FF), win, x + 6, y + 23 * k - 9);
+            x003_text_at(BANK_ITEM_NAME_MSG + (it[k] & ITEM_ID_MASK), win, x + 6, y + 23 * k - 9);
         } else
             x017_icon(win, (s32 *)(SPR_EQ + 28 * k), 0, x, y + 23 * k, mode == 0 ? 6 : 7, on);
     }
@@ -1208,7 +1208,7 @@ ORIG(0x06089FDC) s32 x017_items_view(u32 win, s32 unit, s32 mode, s32 flag)
             if (!flag) x017_icon(win, (s32 *)(SPR_ITEM + 28 * k), it, x + 28 * k, y + 12, (s8)mode, 0);
             if (flag == 1) {
                 x017_icon(win, (s32 *)(SPR_ITEM + 28 * k), it, x, y + 23 * k, (s8)mode, 0);
-                x003_text_at(BANK_ITEM_NAME_MSG + (it & 0x1FF), win, x + 8, y + 23 * k - 9);
+                x003_text_at(BANK_ITEM_NAME_MSG + (it & ITEM_ID_MASK), win, x + 8, y + 23 * k - 9);
             }
         } else {
             if (!flag) x017_icon(win, (s32 *)(SPR_ITEM + 28 * k), 0, x + 28 * k, y + 12, mode == 0 ? 6 : 7, 0);
@@ -1948,9 +1948,9 @@ ORIG(0x0608BDA0) s32 x017_page_class(u32 win, s32 unit, u32 part)
 #endif
         x003_text_at(0xB1, win, 4, 99);
 #if OPT_ENEMY_STATUS
-        if ((*(s16 *)(x002_record(unit) + 44) & 0x1FF) > 0 || ES_MON(unit)) {
+        if ((*(s16 *)(x002_record(unit) + 44) & ITEM_ID_MASK) > 0 || ES_MON(unit)) {
 #else
-        if ((*(s16 *)(x002_record(unit) + 44) & 0x1FF) > 0) {
+        if ((*(s16 *)(x002_record(unit) + 44) & ITEM_ID_MASK) > 0) {
 #endif
             n = x013_specials(unit, 3, sp);
             for (i = 0; i < n; i++) x003_text_at(SPEC_NAME_MSG(sp[i]), win, 4, 113 + 13 * i);   /* 0x71B + id */
@@ -2246,13 +2246,13 @@ ORIG(0x0608C810) s32 x017_page_desc(u32 win, s32 unit, u32 part)
         break;
     case 2:
         if (PART_SEL[2] >= PAGE_N[2])
-            v = *(s16 *)(x002_record(unit) + 48 + 2 * (PART_SEL[2] - PAGE_N[2])) & 0x1FF;
+            v = *(s16 *)(x002_record(unit) + 48 + 2 * (PART_SEL[2] - PAGE_N[2])) & ITEM_ID_MASK;
         else {
             worn[0] = 0;
             worn[1] = 0;
             for (k = n = 0; k <= 1; k++)
-                if (*(s16 *)(x002_record(unit) + 44 + 2 * k) & 0x1FF) {
-                    worn[n] = *(s16 *)(x002_record(unit) + 44 + 2 * k) & 0x1FF;
+                if (*(s16 *)(x002_record(unit) + 44 + 2 * k) & ITEM_ID_MASK) {
+                    worn[n] = *(s16 *)(x002_record(unit) + 44 + 2 * k) & ITEM_ID_MASK;
                     n++;
                 }
             v = worn[PART_SEL[2]];

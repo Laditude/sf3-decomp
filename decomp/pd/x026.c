@@ -399,8 +399,8 @@ ORIG(0x060784DC) void x026_face_fill(s32 id)
     for (k = 0; k <= 1; k++)
         if (FACE_ITEM_H(f, k) == -1) {
             it = FACE_ITEM(f, k);
-            s1st_decompress(ITEM_ICONS[it & 0x1FF] + ITEM_CG, BUF);
-            if (FACE_ITEM(f, k) & 0x1FF) x026_broken_mark(BUF, FACE_ITEM(f, k));
+            s1st_decompress(ITEM_ICONS[it & ITEM_ID_MASK] + ITEM_CG, BUF);
+            if (FACE_ITEM(f, k) & ITEM_ID_MASK) x026_broken_mark(BUF, FACE_ITEM(f, k));
             FACE_ITEM_H(f, k) = s1st_handle_alloc();
             FACE_ITEM_L(f, k) = s1st_handle_layout(FACE_ITEM_H(f, k), 24, 24, 2, BUF, 64);
         }

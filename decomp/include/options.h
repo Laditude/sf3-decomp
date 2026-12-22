@@ -1788,6 +1788,19 @@
 #undef OPT_CART_CODE
 #define OPT_CART_CODE 1
 #endif
+/* Extended items (the Extension, the catalog's core/extensions/extended-items; the owner's XI1-XI6, rounds 84-86, and R9's order,
+ * AG3 "A)": the 512 step first): item ids past the merged 318, 0x13E-0x1FF (194 new items), with the item word as it is (the id in
+ * its low 9 bits, registry_items.h ITEM_ID_MASK). The value is the step: 1 the 512 step. Step 1 of the build plan (xit1, 21 Dec 2026;
+ * Work/runs/agents/2026-12-21_xit1_handover.md, after Work/runs/agents/2026-12-03_xit_survey.md section 6) is the count alone:
+ * banks.h BANK_ITEM_COUNT, which every BANK_ITEM_* follows, and the C's item-id masks named ITEM_ID_MASK. The rows' home, the
+ * depot and deals counts, the text, the icons and the list buffers (steps 2-6) are not built, so no build may turn it on yet:
+ * the #error below stays until they are. Off byte-identical. In no preset */
+#ifndef OPT_EXTENDED_ITEMS
+#define OPT_EXTENDED_ITEMS 0
+#endif
+#if OPT_EXTENDED_ITEMS
+#error "OPT_EXTENDED_ITEMS: only step 1 of the 512 step is built (the count); its rows, counts, text, icons and lists (steps 2-6) are not"
+#endif
 /* SKILL_TREE (Skill Tree phase 2, st2, 6 Dec 2026; the owner's rounds 85-93, docs/DECISIONS.md; skill tree spec v2 section 10,
  * Work/runs/agents/2026-12-04_skill_tree_spec_v2.md): the characters' skill points and the state of their skill trees: 15 steps
  * a character (nibbles: a levelled step's level 0-4, a choice step's bit a option), the unspent points, kept in the 4 MB RAM
