@@ -1,0 +1,48 @@
+{
+ "about": "The files a Saturn image build uses from each toolchain set (22 Dec 2026, sat1): what the owner's Definitive plan read from a copy of the sets, with nothing else on the PATH and this PC's folders off (their last-access times; jobq sat1_trial3). root: the set's folder in an install's saturn_toolchain folder; bin: its program folder below root; files: [path below root, size, SHA-1]. tools/build_paths.py copy DEST copies them. docs/BUILDING.md.",
+ "sets": {
+  "sh2": {"root": "sh2eb-elf", "bin": "bin", "files": [
+   ["bin/libgmp-10.dll", 681231, "64f244709d7504a9f0433903dd6b19ed37ef9632"],
+   ["bin/libiconv-2.dll", 1119413, "0afa801f5e702bf74d9b3307dba9bf3dfac3ae8e"],
+   ["bin/libisl-23.dll", 2199679, "0abb9792ae1d291c426d7943de64b448d22d1c4f"],
+   ["bin/libwinpthread-1.dll", 63434, "54e9337a3774b8b19dab595673a4003bd1fbd519"],
+   ["bin/libzstd.dll", 1158106, "6cc33b98ed9c1c389d35db5983766dd0b250212f"],
+   ["bin/sh2eb-elf-as.exe", 1701888, "dbd346d2eefeb677ab4d106beb655c305ad23132"],
+   ["bin/sh2eb-elf-gcc.exe", 2153472, "4c637277e5667ba5a2d9e9dd1a946a0b39459b54"],
+   ["bin/sh2eb-elf-ld.exe", 2079744, "1c3312953586dd298803aeef72222536f117f494"],
+   ["bin/sh2eb-elf-nm.exe", 1337856, "528db636853784f5f95de21014401f49fa9560d5"],
+   ["bin/sh2eb-elf-objcopy.exe", 1497600, "8583f589e753d21645503fb0ee016c4a27f9c0a0"],
+   ["bin/sh2eb-elf-objdump.exe", 2043904, "9679325265fbd492fe9f3aae2713580c7d8e7477"],
+   ["lib/bfd-plugins/libdep.dll", 112561, "92a87da5dcaf10b377c384ba38982375c2f5d8cc"],
+   ["libexec/gcc/sh-elf/14.2.0/cc1.exe", 33070080, "c00ce716e43aafac1355601f4cb2b77c15d2ad03"],
+   ["libexec/gcc/sh-elf/14.2.0/libiconv-2.dll", 1119413, "0afa801f5e702bf74d9b3307dba9bf3dfac3ae8e"],
+   ["sh-elf/bin/as.exe", 1701888, "dbd346d2eefeb677ab4d106beb655c305ad23132"]
+  ]},
+  "m68k": {"root": "m68k-elf", "bin": "bin", "files": [
+   ["bin/m68k-elf-gcc.exe", 9153883, "c00e05a59ab92d24f2ccf3dfd177ecfc245546b0"],
+   ["bin/m68k-elf-nm.exe", 7753263, "91858cd840ac6968d6459351982b0af69e46efbd"],
+   ["bin/m68k-elf-objcopy.exe", 8909664, "b0bd7f287b8e97c95db5a84133411c596c19ec3d"],
+   ["bin/m68k-elf-objdump.exe", 12887522, "3bfdf615a875f9468a3b95bb643b53f5bf1fa82f"],
+   ["lib/bfd-plugins/libdep.dll", 42746, "a3aef889f626896e7d48035062712cfb5ef0774b"],
+   ["lib/gcc/m68k-elf/14.2.0/libgcc.a", 644128, "e44456d9712e1f447da012ce377ed77da0e85647"],
+   ["libexec/gcc/m68k-elf/14.2.0/cc1.exe", 403111453, "fc8209bf51cadb5fd5ac5a39f4bca4b744f7f3b3"],
+   ["libexec/gcc/m68k-elf/14.2.0/collect2.exe", 6592015, "8d955adbd9e4fd15d8a13aaeee5040f33b69f003"],
+   ["libexec/gcc/m68k-elf/14.2.0/liblto_plugin.dll", 508792, "455ea71094ade7d67700bb7d72e4a83c325c9697"],
+   ["libexec/gcc/m68k-elf/14.2.0/lto-wrapper.exe", 8697068, "6a429fdd61ce9347840c236cb78e0bbbfb11a823"],
+   ["libexec/gcc/m68k-elf/14.2.0/lto1.exe", 389418837, "b710c96e8b6fa9161794c76968db299a1091784f"],
+   ["m68k-elf/bin/as.exe", 11092202, "0a2d43cb3bb91581aff6a32b28d282f7828ab0ba"],
+   ["m68k-elf/bin/ld.exe", 13101482, "680e21e0d10c1ac9ab38ec110a919dc673ea2a09"]
+  ]},
+  "mingw": {"root": "mingw64", "bin": "bin", "files": [
+   ["bin/libgcc_s_seh-1.dll", 149364, "2f29593d36697564c2cbc204ec072eb8695d25cb"],
+   ["bin/libgmp-10.dll", 679747, "30d6d9f5de92bec27a48381337ccca86bc3e2b91"],
+   ["bin/libiconv-2.dll", 1143148, "10ed03a50b0c5e4dc3acf6374328424474213fdb"],
+   ["bin/libisl-23.dll", 2331962, "96eeb88f34bd479b277d346279791bab8edf1845"],
+   ["bin/libmpc-3.dll", 162742, "e49f0719212cdb289cd836de9a6afb4df28b08fe"],
+   ["bin/libmpfr-6.dll", 715191, "9c6a30641d4394088661796efd89770aa4fcef67"],
+   ["bin/libwinpthread-1.dll", 73595, "26815e98aaa3f8b9692ac9fb0fb6a60a5bcc7e76"],
+   ["bin/libzstd.dll", 1218273, "0ecdfb842f5c349eac63f2e00999c32285125946"],
+   ["bin/zlib1.dll", 122753, "d27f8ff30cf1e84e871c91581895fb69b20390e4"]
+  ]}
+ }
+}
