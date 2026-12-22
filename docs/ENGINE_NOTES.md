@@ -4826,7 +4826,7 @@ there) and the four words are code, so nothing changes. The C build of 1ST keeps
   turns one page (none of 12); the sound test's round trips, one every 16 V-blanks, none of 12. In all 79 stops traced the
   stuck read started in the frame the read before ended. Fixed (12fa016c): the sector is read when the options open and
   after the sound test, as the original reads it, and not at a page turn; PALETTE_BUF still holds it
-  (`x003_window_colours` only reads it). After-fix run pending: the same runs on an image with the fix (o180_after) wait for D: space (20 Dec).
+  (`x003_window_colours` only reads it). After the fix (job o180_after3, 22 Dec, an image of 12fa016c with the owner's plan): the same 168 runs (42 patterns x 4, the same saves and presses) all ended with no read stuck and CD error flag 0; the turn patterns queued no read, the sound test pattern one read per sound test (47-54, at most 1 at once), and PALETTE_BUF held the chapter file's first sector after the turns (WorkingFiles\decomp\o180\runs\fix, summ.py).
 - (code + states, 12 Nov 2026; `SCENARIO_BANKS.md` §13.11) **Only text banks load into 0x00200000-0x0020FFFF**: X002's
   scene loader (the row's +6), 1ST's start (`s1st_main` loads X5SAMPLE, file 0x314, before X002 runs: right after
   GFS starts), X001 (0x2E3 X5BTL99), X025-X027, X1ASPI_H and X1BEERJI (0x300 X5JINMEI), X046 (0x301 X5KANSHO); 1ST's
