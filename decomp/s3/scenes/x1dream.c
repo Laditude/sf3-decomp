@@ -273,6 +273,20 @@ s32 f_0605E714(void);
 #define SAME_NAME        0x9cb
 #endif
 #if OPT_CAMPAIGN_SELECT
+#if OPT_SAVE_UNIFIED
+/* (dfx2, 22 Dec 2026: D5) dream_import's Scenario 1 route: a unified file read again into X032's save buffer (X032 export 20,
+ * x032_load: by the device it keeps in the system bytes +12; an original file's is 99, and X002's carry only reads such a
+ * file, so the buffer still holds it) for lines 2's carry: the first carry, X032's mode 9 (su_carry), ended with su_rebuild,
+ * which loads X033's bytes over the buffer's first 17,638 bytes. A HELPER in the dead tail of sc_dream_0605E2B8's slot (its
+ * C 248 bytes of 288; no option code in it): dream_import's own slot (532 bytes) had no room for it */
+HELPER(0x0605E3B0)
+ORIG(0x0605E3B0) void dream_reread(void)
+{
+    u8 *s = DM_SYS;
+    if ((s8)s[12] != 99) DM_FILE_READ((s8)s[12], s);
+}
+#endif
+
 /* (18 Dec 2026, IN5r A; the owner, 28 Nov: "'Begin' should check for a COMPLETE save from S1/2/3 and ask if the player wants to
  * continue") the one previous-adventure check is the room's, at Begin before the Campaign select opens (f_0605E714 below:
  * with a complete Scenario 1 or Scenario 2 record in the memory, S3's own question 0x96D "Would you like to continue your
@@ -280,8 +294,8 @@ s32 f_0605E714(void);
  * picked carried in). It replaces the per-campaign checks after the campaign was chosen (28 Nov 2026, round 52: Scenario 2
  * offered a complete Scenario 1 record, Scenario 3 a complete Scenario 1 or 2 record). This helper does the rest:
  *  lines 0: the record picked, by the scenario digit of its version word 0xF3n0 + k in X032's save buffer (the word at
- *    0x06097C54; a unified file read into it again first, dfx2 below): a Scenario 2 record goes on as Scenario 3's import in
- *    S3's own room (the new game and the carry
+ *    0x06097C54; with the unified save the carried game's scenario, +0x102, dfx2 below): a Scenario 2 record goes on as
+ *    Scenario 3's import in S3's own room (the new game and the carry
  *    with S3's word as done; S3's carry walk f_06060584 and game state +0x102 3 here; the room then says S3's lines): 2. A
  *    Scenario 1 record goes on as Scenario 2's import in S2's own room: the choice byte Scenario 2's (the room then runs the new
  *    game again, its scene the bank portal's, x002.c; S2's version word 0xF321; then lines 2): 1. Any other (a complete
@@ -297,8 +311,9 @@ s32 f_0605E714(void);
  * (dfx2, 22 Dec 2026: D4 and D5) The carry of a unified file (su_carry) ends with su_rebuild, which loads X033's bytes over
  * the save buffer's first 17,638 bytes for the class rows: the word read there was X033's 0x00090009 (digit 0), so Begin
  * asked again for every unified COMPLETE file, and a unified Scenario 1 file's second carry would have read X033's bytes.
- * Lines 0 reads such a file again (X032 export 20, by its slot in the system bytes: x032_load keeps a unified file's device
- * at +12, an original file's 99, which X002's carry only reads and so stays in the buffer as read) */
+ * With the unified save lines 0 takes the scenario from the game state's +0x102, which X002's carry copies from the record
+ * (S3's own room passes it to its carry walk, f_06060584) and su_rebuild leaves alone, and on the Scenario 1 route reads a
+ * unified file again for lines 2's carry (dream_reread above) */
 HELPER(0x06060FA4)
 ORIG(0x06060FA4) s32 dream_import(int lines)
 {
@@ -308,18 +323,28 @@ ORIG(0x06060FA4) s32 dream_import(int lines)
     int id, n, found, total, use;
     u16 *item;
     s32 (*fn)();
-    if (lines == 0) {                               /* the record X032's file menu carried in, by its version word */
+    if (lines == 0) {                               /* the record X032's file menu carried in, by its version word (the
+                                                     * unified save: by the game state's +0x102) */
 #if OPT_SAVE_UNIFIED
-        if ((s8)DM_SYS[12] != 99)                   /* (dfx2) a unified file: read again, its carry's su_rebuild wrote over it */
-            DM_FILE_READ((s8)DM_SYS[12], DM_SYS);
-#endif
+        pa = &DM_GS[0x102];                         /* (dfx2) the carried game's scenario: X002's carry copies the record's */
+        id = *pa;                                   /* +0x102 (a unified file's word is gone: su_rebuild wrote over it) */
+        if (id == 2) {                              /* a Scenario 2 record: Scenario 3's import, S3's carry walk */
+            DM_E584(id);
+            *pa = 3;
+            return 2;
+        }
+#else
         id = ((u8 *)MEM32(DM_SAVE_BUF))[11] >> 4;   /* the scenario digit of the version word 0xF3n0 + k (buffer +8) */
         if (id == 2) {                              /* a Scenario 2 record: Scenario 3's import, S3's carry walk */
             DM_E584(DM_GS[0x102]);
             DM_GS[0x102] = 3;
             return 2;
         }
+#endif
         if (id != 1) return 0;                      /* (a Scenario 3 record: no route yet) */
+#if OPT_SAVE_UNIFIED
+        dream_reread();                             /* (dfx2) a unified file read again for lines 2's carry */
+#endif
         MEM8(CAMPSEL_CHOICE) = CAMP_S2;             /* a Scenario 1 record: Scenario 2's import (the room: the new game again,
                                                      * S2's word, then lines 2): 1 */
         return 1;
@@ -382,7 +407,7 @@ ORIG(0x06060FA4) s32 dream_import(int lines)
     } while (id <= 0xfe);
     for (n = 0x6c0; n < 0x6e0; n += 8) {            /* the gold's four bytes, low first, to flag bytes 0x6C0, 0x6C8, 0x6D0, 0x6D8 */
         x002_flagbyte_set(n, gold & 0xff);
-        gold = gold >> 8;
+        gold = (int)((u32)gold >> 8);               /* (dfx2: unsigned, shlr8: the same four low bytes, no library call) */
     }
     *(int *)(MEM32(0x0602A054) + 0xc) = 500;
     for (id = 0x600; id < 0x67f; id++) x002_flag_clear(id);
