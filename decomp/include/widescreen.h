@@ -102,7 +102,11 @@ extern u32 sf3_pc_wide_bars;                    /* W2: 1 while the picture ends 
  * v2 (18 Dec 2026, the owner's W3d-2 B and W3d-3 A): a text window placed by its centre (X022's speakers, the centred
  * messages) stays when its centre, after X003's own placement and clamp, is at most WIDE_DLG_ZONE (8) dots from 160
  * (WIDE_DLG_MSG_DX); its portrait then moves alone, by its own x (X022 x022_say_place). A text window placed by its top-left
- * corner (the keepers: shops, churches, inns, the HQ at 87 / 90) moves by the x given, as v1, with its portrait */
+ * corner (the keepers: shops, churches, inns, the HQ at 87 / 90) moves by the x given, as v1, with its portrait.
+ * v3 (22 Dec 2026, the owner on the v2 pictures: "if portrait moves, window needs to move too"): a speaker's text window
+ * with a portrait moves with it, always by the same amount: outside the zone both by the message's side (v1), in the zone
+ * both by the portrait's side (wide_dlg_pair_dx). X022 tells X003 the move (WIDE_DLG_GO in x003_msg_window's flags); a
+ * line without a portrait keeps the zone (v2) */
 #ifdef PLATFORM_PC
 static inline s32 wide_dlg_dx(s32 x)
 {
@@ -120,6 +124,20 @@ static inline s32 wide_dlg_msg_dx(s32 cx)
     return wide_dlg_dx(cx);
 }
 #define WIDE_DLG_MSG_DX(cx) wide_dlg_msg_dx(cx)   /* v2: a text window by its centre cx: 0 in the middle zone */
+/* v3: a speaker's message at centre x and its portrait at centre px (X022 x022_say_place, before or after the portrait's move:
+ * in the zone the move is away from the middle, so px keeps its side) move together by this */
+static inline s32 wide_dlg_pair_dx(s32 x, s32 px)
+{
+    s32 d = wide_dlg_msg_dx(x);
+    return d ? d : wide_dlg_dx(px);
+}
+/* v3: x003_msg_window's flags (PC only; X003's own are bits 0-11): bits 28-30 = 1 move left by the pad, 2 right (a value
+ * from a sign-extended negative, 7, is neither): the window goes with its portrait (X022's say functions) */
+#define WIDE_DLG_GO_L       0x10000000
+#define WIDE_DLG_GO_R       0x20000000
+#define WIDE_DLG_GO(dx)     ((dx) < 0 ? WIDE_DLG_GO_L : (dx) > 0 ? WIDE_DLG_GO_R : 0)
+#define WIDE_DLG_GO_OF(fl)  (((u32)(fl) >> 28 & 7) == 1 ? WIDE_DLG_DX(0) : ((u32)(fl) >> 28 & 7) == 2 ? WIDE_DLG_DX(320) : 0)
+#define WIDE_DLG_GOES(fl)   (((u32)(fl) >> 28 & 7) == 1 || ((u32)(fl) >> 28 & 7) == 2)
 #define WIDE_DLG_PLACED     0x10000             /* X022's pflags (PC only): the portrait's x is placed already (its message's move) */
 #endif
 /* the effects (EFFECT.BIN; VDP1 coordinates about the centre): a full-screen polygon's left and right x, -0xA0 and 0x9F; a

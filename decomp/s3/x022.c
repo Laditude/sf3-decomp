@@ -123,7 +123,8 @@ static inline __attribute__((always_inline)) void x022_say_point(u8 *o, s32 *sx,
  * half height; with off, at it), kept 8 from the sides and 20 from the top and bottom; the portrait 64 to the side
  * (right for side 0x1000, left for 0x2000, else away from the middle), within 40-280, 48 up or down from the message.
  * The PC's widescreen (W3 (3)): the portrait then moved as X003 moves the message (from the edge nearer *x); a message in
- * the middle zone (within 8 dots of 160) stays and its portrait moves alone, from the edge nearer its own x (v2) */
+ * the middle zone (within 8 dots of 160): by the portrait's own x, and the say functions move the message with it (v3,
+ * X022_SAY_GO; v2 kept that message in the middle) */
 static inline __attribute__((always_inline)) void x022_say_place(s32 sx, s32 sy, s32 off, s32 side, s32 *x, s32 *y,
                                                                  s32 *px, s32 *py)
 {
@@ -158,10 +159,18 @@ static inline __attribute__((always_inline)) void x022_say_place(s32 sx, s32 sy,
         *px = 280;
     *py = *y > 119 ? *y - 48 - h : *y + 48 + h;
 #ifdef PLATFORM_PC
-    *px += WIDE_DLG_MSG_DX(*x) ? WIDE_DLG_MSG_DX(*x)   /* (W3 (3), the PC) the portrait moves with its message (X003 moves */
-                               : WIDE_DLG_DX(*px);    /* the message by its centre *x); the message stays: by its own x (v2) */
+    *px += wide_dlg_pair_dx(*x, *px);     /* (W3 (3), the PC) the pair's move: by the message's side, in the zone by the
+                                             portrait's (v3: the say functions give X003 the same move, X022_SAY_GO) */
 #endif
 }
+/* (W3 (3) v3, the PC) x003_say's flags for a speaker's message placed by x022_say_place: with a portrait (SHOWN), the pair's
+ * move (the message goes with its portrait); without one, none (X003's own rule: the zone stays) */
+#ifdef PLATFORM_PC
+#define X022_SAY_GO(shown, x, px)   ((shown) ? WIDE_DLG_GO(wide_dlg_pair_dx(x, px)) : 0)
+#define X022_FACE_SHOWN(face)       ((u32)(face) <= 299 || (OPT(SPRITE_PORTRAITS) && SP_IS(face)))   /* as the face open's test */
+#else
+#define X022_SAY_GO(shown, x, px)   0
+#endif
 #define s1st_fade           CALLF(FN1ST(0x0601417C), void, (u32, s32, s16 *))   /* a colour offset (mask, frames, RGB) */
 #define s1st_sequence       CALLF(FN1ST(0x060141A4), void, (u32, u32))    /* a colour sequence started (mask, table) */
 #define COLOUR_BASE         ((s16 *)0x0602194C)    /* 1ST's fade-in target (R, G, B) */
@@ -800,7 +809,7 @@ ORIG(0x06070E54) void x022_say_keep(s32 who, s32 pflags)
         pflags |= WIDE_DLG_PLACED;      /* (W3 (3)) px moved with the message already */
 #endif
         x022_portrait_open(a, px, py, pflags);
-        x003_say(FADE[5], x, y, 1);
+        x003_say(FADE[5], x, y, 1 | X022_SAY_GO(x002_face(a) != -1, x, px));   /* (v3) with its portrait */
     }
     FADE[5] = FADE[5] + 1;
 }
@@ -840,7 +849,7 @@ ORIG(0x06071060) void x022_say_face_keep(s32 who, s32 pflags, s32 face)
         pflags |= WIDE_DLG_PLACED;      /* (W3 (3)) px moved with the message already */
 #endif
         x022_portrait_open_face(face, px, py, 1, pflags);
-        x003_say(FADE[5], x, y, 1);
+        x003_say(FADE[5], x, y, 1 | X022_SAY_GO(X022_FACE_SHOWN(face), x, px));   /* (v3) with its portrait */
     }
     FADE[5] = FADE[5] + 1;
 }
@@ -875,7 +884,7 @@ ORIG(0x06071290) void x022_say_at_keep(s32 face, s32 pflags, s32 dx, s32 dy)
     pflags |= WIDE_DLG_PLACED;          /* (W3 (3)) px moved with the message already */
 #endif
     x022_portrait_open_face(face, px, py, 1, pflags);
-    x003_say(FADE[5], x, y, 1);
+    x003_say(FADE[5], x, y, 1 | X022_SAY_GO(X022_FACE_SHOWN(face), x, px));   /* (v3) with its portrait */
     FADE[5] = FADE[5] + 1;
 }
 

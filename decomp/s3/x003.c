@@ -2218,14 +2218,17 @@ ORIG(0x06039D44) void x003_msg_size(s32 msg, s32 *w, s32 *h)
  * widescreen.h WIDE_DLG_DX): each window, placed and kept on the 4:3 screen as here, then moved out by the pad towards the
  * nearer edge (a dialogue's window keeps its distance from that edge): placed by its top-left corner (the keepers), by the
  * x given; placed by its centre, by its centre after the clamp, and not at all within 8 dots of 160 (v2, WIDE_DLG_MSG_DX:
- * the centred messages and a speaker in the middle stay) */
+ * the centred messages and a line without a portrait in the middle stay); a speaker's window that X022 gives a move
+ * (WIDE_DLG_GO in FLAGS, v3), by that move: it goes with its portrait */
 ORIG(0x06039E04) void x003_msg_window(s32 msg, s32 x, s32 y, s32 flags)
 {
     s32 wh[2], kind = (flags & 0xF00) >> 8, topleft = flags & 0x80, wait = flags & 1, idx, s, hw, hh, cx, cy;
     u8 *win;
     u32 *rec;
 #ifdef PLATFORM_PC
-    s32 wdx = topleft ? WIDE_DLG_DX(x) : 0;     /* (W3 (3), the PC) placed by the top-left corner: the x given, every part */
+    s32 wdx = topleft ? WIDE_DLG_DX(x) : WIDE_DLG_GO_OF(flags);   /* (W3 (3), the PC) placed by the top-left corner: the x
+                                                   given, every part; v3: X022's move, with the speaker's portrait */
+    s32 wgo = topleft || WIDE_DLG_GOES(flags);
 #endif
     x003_open(msg);
     for (;;) {
@@ -2258,8 +2261,9 @@ ORIG(0x06039E04) void x003_msg_window(s32 msg, s32 x, s32 y, s32 flags)
         if (cy - hh <= 7)
             cy = hh + 8;
 #ifdef PLATFORM_PC
-        cx += topleft ? wdx : WIDE_DLG_MSG_DX(cx);  /* (W3 (3)) placed on the 4:3 screen as the original, then out by the pad;
-                                                       by its centre: that centre's side, the middle zone stays (v2) */
+        cx += wgo ? wdx : WIDE_DLG_MSG_DX(cx);  /* (W3 (3)) placed on the 4:3 screen as the original, then out by the pad;
+                                                   by its centre: that centre's side, the middle zone stays (v2); with a
+                                                   portrait: the pair's move (v3) */
 #endif
         win = x003_window_open(cx, cy, wh[0], wh[1], kind);
         if (win && (rec = x003_style_new((u32)win, idx, 0, 0)) != 0 && wait && rec[0])
