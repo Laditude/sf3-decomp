@@ -1067,12 +1067,19 @@ def main():
             mons, chars, g = tables()
             r_ = h.read(SPLIT_RST, 16 + 128)
             rg = dict(round=r_[5], lead=tuple(r_[6:10]), turn=r_[14], order=list(r_[16:16 + r_[15]]))
-            p3['rst'], p3['rst_tabs'] = h.read(SPLIT_RST, n_), (mons, chars, rg, f)
+            # (22 Dec 2026, 18:4x, wfw1: wfw1_wx3_3) the copy's units are the live tables only when it is taken live, in its own
+            # battle: a copy already in the --from state (seen at the run's first frames) was taken before the run, and the
+            # live tables are then another moment's (wx3's loaded.state: B10's), so B15's application after a restart is not
+            # compared (as a record waiting in the state)
+            bl_ = h.read(gs() + 0x19, 1)[0] if 0x06000000 <= gs() < 0x06100000 else None
+            live_ = f > 2 and bl_ == rb_[4]
+            p3['rst'], p3['rst_tabs'] = h.read(SPLIT_RST, n_), ((mons, chars, rg, f) if live_ else None)
             held.pop(rb_[4], None) if held.get(rb_[4], (0, 0, 0, -1))[3] == f else None
             splits.append((f, 'restart copy', rb_[4], f'{n_} bytes at {SPLIT_RST:08X}', f'round {g[0x11F]}, turn {g[0x2B]}', None))
             say(f'  frame {f}: RESTART COPY of battle {rb_[4]:#x} taken at {SPLIT_RST:08X} ({n_} bytes): round {g[0x11F]}, turn '
                 f'{g[0x2B]} (bank {snap.bank} scene {snap.scene}); home {h.read(SPLIT_HOME, 1)[0]}, second place '
-                f'{h.read(SPLIT_TMP2, 1)[0]}')
+                f'{h.read(SPLIT_TMP2, 1)[0]}' + ('' if live_ else f' (taken before the run or in another battle, {bl_}: its units '
+                                                         f'not compared at a restart)'))
         elif rb_[0] != 2 and p3['rst'] is not None:
             say(f'  frame {f}: the restart copy cleared (byte 0 {rb_[0]})'); p3['rst'] = None
         bid0 = h.read(gs() + 0x19, 1)[0] if 0x06000000 <= gs() < 0x06100000 else None
@@ -1263,6 +1270,7 @@ def main():
             if bad_ and first_fail[0] is None: first_fail[0] = f'the restart at frame {f}: ' + bad_[0][0]
             held.clear(); pre_held.clear(); applied[0] = None    # B10's record dropped (from its start); B15's: the copy's
             if p3['rst_tabs'] and home_ == p3['rst']: held[home_[4]] = p3['rst_tabs']
+            elif home_ == p3['rst'] and rh_[0] == 2: pre_held.add(rh_[4])      # (wfw1: the copy from before the run: not compared)
             sw_seen[SPLIT_HOME] = rh_
             trig_seen.clear()                                # the triggers again
             p3['fall_shots'] = [f + 40, f + 90]
