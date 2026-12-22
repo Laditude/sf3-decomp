@@ -801,7 +801,10 @@ def main():
         recs_ = h.read(0x06024400, 16 * 32)
         for i_ in range(16):
             w_ = struct.unpack_from('>8I', recs_, 32 * i_)
-            if not (0x22440100 <= w_[7] < 0x22440100 + 128 * 32):
+            # (19:16) only a record under way (+24, its state, not 0): an idle record keeps its last +28 (a read served before,
+            # perhaps in another bank's directory: wfw1_fall's first frame), and a slot that goes idle and serves the same read
+            # again is a new hit
+            if not (0x22440100 <= w_[7] < 0x22440100 + 128 * 32) or not w_[6]:
                 rc_st['seen'].pop(i_, None); continue
             k_ = (w_[7], w_[0], w_[1], w_[2])
             if rc_st['seen'].get(i_) == k_: continue
