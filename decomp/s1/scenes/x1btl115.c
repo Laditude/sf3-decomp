@@ -656,7 +656,12 @@ ORIG(0x0605E7D4) void f_0605E7D4(void)
     FUN_06070480(0x99);
     split_arm();
     bank_cut_move(255, 1);
-    x002_cutscene_end();
+    /* (22 Dec 2026, wfp5: T8, docs/SYNC_BATTLES.md "Phase 5") only the cutscene module's own end (X022, the module at
+     * 0x06070000: its export 2, which X002's export 69 calls first): X002's export 69 would then read X012 back over it
+     * (24 sectors, about 27 frames of black), which nothing runs before the battle ends here (61), and the switch's scene
+     * load reads a module set over that place again (X002: the bank changed; S2's field scene: X022 there). The arrived
+     * units' spawn and X007's end of the battle call no X012 function */
+    ((void (*)(void))0x06070018)();
     return;
   }
   f_0605E2C8(-1);                                  /* the tail (its own function in the Synchronology's build) */

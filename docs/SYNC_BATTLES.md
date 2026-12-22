@@ -912,3 +912,10 @@ were read a second time after the emblem: about 120 frames of black. X002 now le
 done bit 23 on, 24 off; W1's load is the only one of this order's play between them) and the emblem overlay makes it once its
 own reads are done (emblem.c `ahead`, after `file_idle` on its own file), during its picture's fade-in and display. A save of
 an older build (R8's, after its switch 24) loaded there is not read ahead at its first load either: time only.
+
+**No X012 read at W3's cut** (wfx1 T8): X1BTL115's ambush cut (W3, its slot 17) ended its cutscene with X002's export 69,
+which reads X012 back over the cutscene module X022 at 0x06070000 (24 sectors, about 27 frames). Nothing calls X012 before the
+battle ends there (61), and the switch's scene load reads a module set over that place again (the bank changed; S2's field
+scene: X022). The cut now calls only X022's own end (its export 2, 0x06070018, which export 69 calls first). The arrived
+units' spawn (`x007_unit_appear`) and X007's end of the battle call X007, X005, X003 and 1ST only. The other cuts that arm a
+record (B3's, `sync_rst_take`, `x039_split_alt`) have no cutscene end to drop.
