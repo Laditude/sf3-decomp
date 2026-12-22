@@ -236,7 +236,7 @@ def specials_block_id(switches, cue):
 BPREP = '_BPREP.BIN'            # the battle preparation screen's file (BATTLE_PREP: decomp/include/battle_prep.h)
 BSKIP = '_BSKIP.BIN'            # Battle Skip's overlay (MENU_BATTLE_SKIP: decomp/include/battle_skip.h)
 CART = '_CART.BIN'              # the cartridge code block (CART_CODE: decomp/include/cart_map.h)
-ITEMS = '_ITEMS.BIN'            # (xit2, 22 Dec 2026) Extended items' block (EXTENDED_ITEMS: decomp/include/item_block.h)
+ITEMS = '_XITEMS.BIN'            # (xit2, 22 Dec 2026) Extended items' block (EXTENDED_ITEMS: decomp/include/item_block.h)
 
 
 def added_file_ids(switches, cue):

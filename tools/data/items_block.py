@@ -1,4 +1,4 @@
-"""The Extended items' block, _ITEMS.BIN (OPT_EXTENDED_ITEMS, the 512 step; xit2, 22 Dec 2026: step 2 of the build plan,
+"""The Extended items' block, _XITEMS.BIN (OPT_EXTENDED_ITEMS, the 512 step; xit2, 22 Dec 2026: step 2 of the build plan,
 Work/runs/agents/2026-12-21_xit1_handover.md 4.6; decomp/include/item_block.h). The file x002_main reads whole into the 4 MB
 cartridge's free tail (cart_map.h CART_ITEMS, 0x227F2000) at each start; X002's row look-up (x002_item_row) answers the item ids past
 the resident ones from its rows.

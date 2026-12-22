@@ -2,7 +2,7 @@
 item tweaks/debug/extended-items-test: EXTENDED_ITEMS and EXTENDED_ITEMS_TEST, whose item block holds test rows, ids 318-511 copies of S3's rows
 1-194) is booted in the project's Beetle host with the 4 MB cartridge, Start tapped to the title as tools/builder/boot_check.py does. Then:
  1. the cartridge (read from a serialized state; its high part's base found by the set-up's test words 0x12345678 at 0x227F0000 and 0x9ABCDEF0
-    at 0x227FFFFC, as emu/char_ext_play.py's Cart) holds at 0x227F2000 the image's _ITEMS.BIN byte for byte: the game's own boot read it
+    at 0x227FFFFC, as emu/char_ext_play.py's Cart) holds at 0x227F2000 the image's _XITEMS.BIN byte for byte: the game's own boot read it
     there (x002_main -> the code block's cart_item_block);
  2. the image's own x002_item_row (X002 export 41, at its relinked address from the image's X002.BIN.map, run from the state's work RAM-H in
     tools/sh2emu.py with the state's cartridge bytes) answers id 5 with S3's row (0x0602D54C + 5 x 24), id 305 with the layer's resident
@@ -88,7 +88,7 @@ def main():
     check(base is not None, f'the cartridge\'s high part found in the state (the set-up\'s test words; base {base}, swapped {swap})')
     if base is None: return finish(a)
     blk = cart_read(st, base, swap, BLOCK, len(f))
-    check(blk == f, f'the cartridge holds the image\'s _ITEMS.BIN at {BLOCK:#x}, {len(f)} bytes' +
+    check(blk == f, f'the cartridge holds the image\'s _XITEMS.BIN at {BLOCK:#x}, {len(f)} bytes' +
           ('' if blk == f else f' (header {blk[:16].hex()}, {sum(x != y for x, y in zip(blk, f))} bytes differ)'))
     # the image's own x002_item_row on the state's memory
     from sh2emu import SH2

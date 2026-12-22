@@ -241,11 +241,12 @@ EMBLEM_ID = CART_ID + 1                                                         
 SNOW3 = '_SNOW3.BIN'
 SNOW_ID = EMBLEM_ID + 1                                                              # 1210
 SNOW_DIR = {'S1': '_SMFFFF.BIN', 'S2': '_2MFFFF.BIN'}
-# Extended items' block (OPT_EXTENDED_ITEMS, 22 Dec 2026, xit2: decomp/include/item_block.h): tools/data/items_block.py's _ITEMS.BIN (the
+# Extended items' block (OPT_EXTENDED_ITEMS, 22 Dec 2026, xit2: decomp/include/item_block.h): tools/data/items_block.py's _XITEMS.BIN (the
 # rows of the item ids past the resident ones; the same file in every directory, the root's, as the cartridge code block) at the id after
 # the snow ground's, which X002 is built with (-DITEM_BLOCK_FILE); x002_main reads it into the 4 MB cartridge at each start. The PD
-# Standalone: the next free id after its other added files
-ITEMS = '_ITEMS.BIN'
+# Standalone: the next free id after its other added files. Not `_ITEMS.BIN`: an added file named `_?T...` is a text bank to
+# text_room (22 Dec 2026, xit2's first image stopped there)
+ITEMS = '_XITEMS.BIN'
 ITEMS_ID = SNOW_ID + 1                                                               # 1211
 # S3's places never given by `reuse_more`: X5KANSHO (0x301), which X046's combat-scene test (X001's B start, a debug
 # path) loads by number (x046.c), and the text banks the boot loads (`never` in plan)
@@ -2224,7 +2225,7 @@ def items_build(out, rep, x002=None):
 
 
 def items_file(ids, rep):
-    """(xit2) Extended items' block (OPT_EXTENDED_ITEMS: decomp/include/item_block.h) -> OUT_BANKS/_ITEMS.BIN; the image puts it at
+    """(xit2) Extended items' block (OPT_EXTENDED_ITEMS: decomp/include/item_block.h) -> OUT_BANKS/_XITEMS.BIN; the image puts it at
     items_id(), which the switch-on builds read (-DITEM_BLOCK_FILE). Without the switch an older one is removed"""
     out = os.path.join(OUT_BANKS, ITEMS)
     if not items_on():

@@ -5,7 +5,7 @@
  * reads it and checks its header. X002's row look-up (x002_item_row, export 41) answers those ids from it. The PC has no cartridge:
  * its build keeps the switch off (ITEM_BLOCK_ON 0 there), as Extended characters' (char_ext.h CHX_ON).
  *
- * The file (tools/data/items_block.py, the builder's _ITEMS.BIN; whole sectors, read through the cache-through mirror: a load by the
+ * The file (tools/data/items_block.py, the builder's _XITEMS.BIN; whole sectors, read through the cache-through mirror: a load by the
  * CD never updates the SH-2's cache):
  *   +0     32 bytes   the header (ITEM_BLOCK_H_*): magic 'XIT1', u16 version, u16 step (OPT_EXTENDED_ITEMS), u16 the rows' first id,
  *                     u16 their count, u32 the rows' offset; the rest 0 (the later steps' parts: the counts, the text, the icons)
