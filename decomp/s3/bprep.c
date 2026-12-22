@@ -300,7 +300,9 @@
 #endif
 #define DEPOT_LAST          (BPREP_BANK_ITEMS ? BANK_ITEM_FIRST + BANK_ITEM_ROWS_N - 1 : BANK_ITEM_LAST)
 #ifdef PLATFORM_PC
-#define KINDS_N             (BANK_ITEM_FIRST + BANK_ITEM_ROWS_N + 1)    /* (the PC's last item is known when the program runs: room for the most) */
+#define KINDS_N             (ITEM_ID_LIMIT + 1)     /* (the PC's last item is known when the program runs: room for the most, every
+                                                       id the item word holds and the end; a constant, where BANK_ITEM_ROWS_N follows
+                                                       OPT_EXTENDED_ITEMS, a run-time flag on the PC: xit1, 21 Dec 2026) */
 #else
 #define KINDS_N             (DEPOT_LAST + 2)
 #endif
@@ -1162,7 +1164,7 @@ static void icon_set(s32 k, u32 src, s32 word)
 /* an item word's icon in ITEM_CG (the items' table, data word 5), 0 none */
 static u32 item_src(s32 v)
 {
-    return (v & 0x1FF) && S.icons_ok ? ITEM_CG + ((const u32 *)MENU_ITEM_ICONS)[v & 0x1FF] : 0;
+    return (v & ITEM_ID_MASK) && S.icons_ok ? ITEM_CG + ((const u32 *)MENU_ITEM_ICONS)[v & ITEM_ID_MASK] : 0;
 }
 
 /* the member's icons: its four spells (record +0x24, the spells' icons), the worn items and the bag (+0x2C-+0x37, one
@@ -1291,15 +1293,15 @@ static s32 leaves(s32 m, s32 s, s32 v)
  * 42: x008_equip_ask's rules); another member not the key item 0x100 (x008_item_give) */
 static s32 fits(s32 m, s32 s, s32 v, s32 out, s32 f)
 {
-    s32 k = v & 0x1FF;
+    s32 k = v & ITEM_ID_MASK;
     if (!v) return 1;
     if (m < 0)
         return k != 0x100 && k != 0x12A && !(v & 0x4000)
 #ifdef PLATFORM_PC
-            && (k == (out & 0x1FF) || x002_depot_count(k, 0) < (x002_item(k)[3] & 0x80 ? 99 : PC_DEPOT_MOST));   /* (P1b A: X026's rule,
+            && (k == (out & ITEM_ID_MASK) || x002_depot_count(k, 0) < (x002_item(k)[3] & 0x80 ? 99 : PC_DEPOT_MOST));   /* (P1b A: X026's rule,
                                                                       x026_depot_full) */
 #else
-            && (k == (out & 0x1FF) || x002_depot_count(k, 0) < (x002_item(k)[3] & 0x80 ? 99 : 9));
+            && (k == (out & ITEM_ID_MASK) || x002_depot_count(k, 0) < (x002_item(k)[3] & 0x80 ? 99 : 9));
 #endif
     if (f >= 0 && f != m && k == 0x100) return 0;
     return s > 1 || (x002_equip_slot(k) == s && !x002_can_equip(S.id[m], k));
@@ -1312,8 +1314,8 @@ static void put(s32 m, s32 s, s32 out, s32 v)
         *word_of(m, s) = v;
         return;
     }
-    if (out) x002_depot_take(out & 0x1FF);
-    if (v) x002_depot_add(v & 0x1FF);
+    if (out) x002_depot_take(out & ITEM_ID_MASK);
+    if (v) x002_depot_add(v & ITEM_ID_MASK);
 }
 
 /* a member's bag closed up (as X002 export 46) and its stats recomputed (export 36) */
@@ -1392,7 +1394,7 @@ static s32 incoming(s32 *pv)
     if (!S.pick) {
         if (m < 0 || s < 2) return -1;
         v = item_at(m, s);
-        h = v ? x002_equip_slot(v & 0x1FF) : -1;
+        h = v ? x002_equip_slot(v & ITEM_ID_MASK) : -1;
     } else if (m >= 0 && s < 2 && (S.pwho != m || S.pslot != s)) {
         v = item_at(S.pwho, S.pslot);
         h = s;

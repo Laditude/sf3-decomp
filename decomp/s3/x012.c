@@ -316,7 +316,7 @@ ORIG(0x0607343C) u32 x012_spell_type(s16 sp)
  * item row's address is left in r0, returned) */
 ORIG(0x06073450) u32 x012_item_reach(s32 kind, s16 *far, s16 *near)
 {
-    u8 *e = x002_item_row_stub(kind & 0x1FF);
+    u8 *e = x002_item_row_stub(kind & ITEM_ID_MASK);
     if (!SPELL_ITEM(e, kind)) {
         *near = -1;
         *far = -1;
@@ -994,14 +994,14 @@ ORIG(0x060712FC) s32 x012_path_xy(s16 x, s16 y, s16 *xy_out, const u16 *cost, co
 /* export 15: an item's reach marked: its spell (row +22) at its level (+23), through export 14 */
 ORIG(0x060721C0) s32 x012_mark_item_range(s16 unit, s16 item, s16 *list, u8 *range, const u16 *attr)
 {
-    u8 *e = x002_item_row_stub(item & 0x1FF);
+    u8 *e = x002_item_row_stub(item & ITEM_ID_MASK);
     return (s16)x012_mark_spell_range(unit, SPELL_ITEM(e, item), e[23], list, range, attr);
 }
 
 /* export 19: an item's targets: its spell's, through export 18 */
 ORIG(0x060722F0) s32 x012_list_item_targets(s16 unit, s16 item, s16 *out, const u16 *attr)
 {
-    u8 *e = x002_item_row_stub(item & 0x1FF);
+    u8 *e = x002_item_row_stub(item & ITEM_ID_MASK);
     return (s16)x012_list_spell_targets(unit, SPELL_ITEM(e, item), e[23], out, attr);
 }
 
@@ -1238,7 +1238,7 @@ ORIG(0x0607A7D4) s32 x012_weapon_area(s16 unit)
     s32 j, k;
     for (k = 0; k <= 1; k++) {
         if (!w[k]) continue;
-        e = x002_item_row_stub(w[k] & 0x1FF);
+        e = x002_item_row_stub(w[k] & ITEM_ID_MASK);
         if ((u8)(e[2] - 2) > 117) continue;
         for (j = 0; j < 4; j++)
             if (e[14 + j * 2] == 23) return (u8)e[15 + j * 2] > 3 ? 0 : e[15 + j * 2];
@@ -1344,7 +1344,7 @@ ORIG(0x0607337C) s32 x012_weapon_range(s16 unit, s16 *far, s16 *near)
     u8 *e;
     for (k = 0; k <= 1; k++) {
         if (!w[k]) continue;
-        e = x002_item_row_stub(w[k] & 0x1FF);
+        e = x002_item_row_stub(w[k] & ITEM_ID_MASK);
         if ((u8)(e[2] - 2) > 117) continue;
         *far = e[5] >> 4;
         return *near = e[5] & 15;
@@ -4134,7 +4134,7 @@ ORIG(0x06077B30) s32 x012_usable_items(s16 unit, s16 kind, s16 *out)
         for (i = 0; i <= 1; i++) {
             v = it[i];
             if (!v) continue;
-            e = x002_item_row_stub(v & 0x1FF);
+            e = x002_item_row_stub(v & ITEM_ID_MASK);
             if (!SPELL_ITEM(e, v) || (e[3] & 0x40) || (it[i] & 0x4000)) continue;
             tier = e[4] >> 5;
             if (tier && x002_nibble_stub(0xE6) >= tier) continue;
@@ -4147,7 +4147,7 @@ ORIG(0x06077B30) s32 x012_usable_items(s16 unit, s16 kind, s16 *out)
     for (i = 0; i <= 3; i++) {
         v = it[i];
         if (!v) continue;
-        e = x002_item_row_stub(v & 0x1FF);
+        e = x002_item_row_stub(v & ITEM_ID_MASK);
         if (!SPELL_ITEM(e, v) || (e[3] & 0x40) || !(it[i] & 0x2000) || (it[i] & 0x4000)) continue;
         tier = e[4] >> 5;
         if (tier && x002_nibble_stub(0xE6) >= tier) continue;
@@ -4820,7 +4820,7 @@ ORIG(0x06079520) s32 x012_ai_item(s16 unit, u16 *cost, u16 *attr, s16 *act, s16 
     n = x012_usable_items(unit, 0, items);
     if (!n) return 0;
     for (i = 0; i < n; i++) {
-        e = x002_item_row_stub(items[i] & 0x1FF);
+        e = x002_item_row_stub(items[i] & ITEM_ID_MASK);
         sp[i][0] = SPELL_ITEM(e, items[i]);
         sp[i][1] = e[23];
     }

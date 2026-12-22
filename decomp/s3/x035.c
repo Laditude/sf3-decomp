@@ -194,7 +194,7 @@ ORIG(0x06088294) NO_TABLES s32 x035_item_icons(s32 who, s32 cb, s32 sel, s32 k)
  * nibble of row +5, "-" 0xBD and the high one when they differ) */
 ORIG(0x06088408) void x035_item_info(u32 win, u32 win2, s32 who, s32 k)
 {
-    s32 item = *(s16 *)(x002_record(who) + 44 + 2 * k) & 0x1FF, name, lo;
+    s32 item = *(s16 *)(x002_record(who) + 44 + 2 * k) & ITEM_ID_MASK, name, lo;
     u8 *row;
 
     name = item ? item + BANK_ITEM_NAME_MSG : 0x5E;
@@ -271,13 +271,13 @@ ORIG(0x06088558) s32 x035_panel(s32 slot)
     x003_number(rec[0x88], 3, win, 0x96, 74);
     x035_item_info(win, win, who, k);
     if (k == 2 || !item) return 0;
-    r = item == 0xFF ? 0 : x002_can_equip(who, item & 0x1FF);
+    r = item == 0xFF ? 0 : x002_can_equip(who, item & ITEM_ID_MASK);
     x003_style_reset();
-    if (x002_item(*(s16 *)(rec + 44 + 2 * k) & 0x1FF)[3] & 8) {
+    if (x002_item(*(s16 *)(rec + 44 + 2 * k) & ITEM_ID_MASK)[3] & 8) {
         x003_text_at(0x64, win, 4, 59);
         return 0;
     }
-    if (item != 0xFF && x002_equip_slot(item & 0x1FF) != k) {
+    if (item != 0xFF && x002_equip_slot(item & ITEM_ID_MASK) != k) {
         x003_text_at(0x63, win, 4, 59);
         return 1;
     }
@@ -286,7 +286,7 @@ ORIG(0x06088558) s32 x035_panel(s32 slot)
         x003_text_at(msg, win, 4, 59);
         return r;
     }
-    x003_text_at((item & 0x1FF) + BANK_ITEM_NAME_MSG, win, 4, 59);
+    x003_text_at((item & ITEM_ID_MASK) + BANK_ITEM_NAME_MSG, win, 4, 59);
     row = x002_item(item);
     if ((u8)(row[2] - 10) <= 89) {
         x003_text_at(0xBC, win, 12, 74);
@@ -333,14 +333,14 @@ ORIG(0x060889B4) s32 x035_item_pick(u32 win, s32 who, s32 k)
         STATE[2] = k;
         slot = x021_item_pick(who, PANEL_CB, 0);
         if (slot == -1) return slot;
-        if (x002_item(*(s16 *)(rec + 44 + 2 * k) & 0x1FF)[3] & 1) {
+        if (x002_item(*(s16 *)(rec + 44 + 2 * k) & ITEM_ID_MASK)[3] & 1) {
             s1st_sound(0x202);
             s1st_frame_wait(1);
             return slot;
         }
         w = *(s16 *)(rec + 48 + 2 * slot);
         if (w == 0xFF) return slot;
-        if (x002_equip_slot(w & 0x1FF) == k && !x002_can_equip(who, *(s16 *)(rec + 48 + 2 * slot) & 0x1FF))
+        if (x002_equip_slot(w & ITEM_ID_MASK) == k && !x002_can_equip(who, *(s16 *)(rec + 48 + 2 * slot) & ITEM_ID_MASK))
             return slot;
         s1st_sound(0x202);
         s1st_frame_wait(1);
@@ -377,6 +377,6 @@ ORIG(0x06088AF4) void x035_nothing_entry(s32 who, s32 k)
     s16 w = *(s16 *)(rec + 44 + 2 * k);
 
     if (!w) return;
-    if (x002_item(w & 0x1FF)[3] & 8) return;
+    if (x002_item(w & ITEM_ID_MASK)[3] & 8) return;
     if (!*(s16 *)(rec + 54)) *(s16 *)(rec + 54) = 0xFF;
 }

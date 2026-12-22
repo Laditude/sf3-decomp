@@ -375,4 +375,32 @@ typedef struct {
 #define s1st_cpu_copy                    ((s32 (*)())FN1ST(0x06016ED4))
 #define s1st___sdivsi3                   ((s32 (*)())0x06020E14)
 
+/* (18 Dec 2026, syc12) the Synchronology after its chapter 4 (the owner's SYC11 "A)"): a game's own chapter END card
+ * (the title card with "End": lib_town3.c sc_title_card(n, 1) and its copies in S1's and S2's files) is left out, its
+ * summary lines shown before it as ever; what the card leaves behind is done in its place: the fade length 30 and the
+ * screen faded to black (its first steps), the music stopped (its jingle's first command; no jingle 0x102), flag 0x119
+ * set (after the jingle: X002's heal and save offer follow), flags 0x113 and 0x10F cleared (its last steps). Used as
+ * `if (bank_sync_on()) SYNC_OWN_END_CARD(); else <the card>(n, 1);` (no code without BANK_SYNC: bank_sync_on() is 0) */
+#define SYNC_OWN_END_CARD() do {                                                                                     \
+        (*(volatile u32 *)0x06023AF4) = 30;                                                                           \
+        s1st_fade_to_black((*(volatile u32 *)0x06023AF0), 30);                                                        \
+        s1st_fade_wait();                                                                                             \
+        s1st_sound_cmd(0);                                                                                            \
+        x002_flag_set(0x119);                                                                                         \
+        x002_flag_clear(0x113);                                                                                       \
+        x002_flag_clear(0x10F);                                                                                       \
+    } while (0)
+
+/* (18 Dec 2026, syc12c; the lead's Q3 "A)") S1's END sites (X1FURIN2, X1BTL124): S1's card (LIB X1ASPI_H 0x0605F044, its copies
+ * X1FURIN2 0x06060810 and X1BTL124 0x0605EF40) never sets the fade length 0x06023AF4: it fades with the scene's own value (90 in
+ * X1FURIN2, 15 in X1BTL124), which stays after it. So no store here, the fade with the current 0x06023AF4; the rest as above */
+#define SYNC_OWN_END_CARD_S1() do {                                                                                  \
+        s1st_fade_to_black((*(volatile u32 *)0x06023AF0), (*(volatile u32 *)0x06023AF4));                            \
+        s1st_fade_wait();                                                                                             \
+        s1st_sound_cmd(0);                                                                                            \
+        x002_flag_set(0x119);                                                                                         \
+        x002_flag_clear(0x113);                                                                                       \
+        x002_flag_clear(0x10F);                                                                                       \
+    } while (0)
+
 #endif

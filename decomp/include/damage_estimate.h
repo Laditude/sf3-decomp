@@ -126,7 +126,7 @@ static __attribute__((always_inline, unused)) inline s32 de_amount(s32 unit, s32
             spell = act[1];
             lv = act[2] - 1;
         } else if (k == 2 || k == 3) {
-            item = k == 2 ? act[2] : *(s16 *)(x002_record_stub(unit) + 44 + act[1] * 2) & 0x1FF;
+            item = k == 2 ? act[2] : *(s16 *)(x002_record_stub(unit) + 44 + act[1] * 2) & ITEM_ID_MASK;
             row = x002_item_row_stub(item);
             spell = SPELL_ITEM(row, item);
             lv = row[23] - 1;

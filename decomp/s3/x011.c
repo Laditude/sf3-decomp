@@ -283,7 +283,7 @@ ORIG(0x0606841C) void x011_label(u8 *m, u32 w1, u32 w2, s32 sel)
         break;
     case 2:
     case 3:
-        x003_text_at((ENTRIES[sel] & 0x1FF) + BANK_ITEM_NAME_MSG, w1, 0, 0);
+        x003_text_at((ENTRIES[sel] & ITEM_ID_MASK) + BANK_ITEM_NAME_MSG, w1, 0, 0);
         break;
     }
     x011_icons_relink((u32 *)w2, (u8 **)m, sel);
@@ -630,7 +630,7 @@ ORIG(0x06068F9C) void x011_icons_build(u8 *m)
                 break;
             case 2:
             case 3:
-                id = ENTRIES[k] & 0x1FF;
+                id = ENTRIES[k] & ITEM_ID_MASK;
                 if (id) {
                     if (id < 0) id = 0;
                     s1st_decompress(ITEM_ICONS[id] + 0x2D0000, 0x060BE480);
@@ -752,7 +752,7 @@ ORIG(0x06069360) s32 x011_desc(u8 *m, s32 sel)
     case 1:
         for (k = 0; k <= 3; k++) {
             if (M_W(m, 0xDC) == 1) w = (s16)x003_msg_width(SPELL_DESC_MSG(SPELL_ID(k)));
-            if (M_W(m, 0xDC) == 2) w = (s16)x003_msg_width((ENTRIES[k] & 0x1FF) + BANK_ITEM_DESC_MSG);
+            if (M_W(m, 0xDC) == 2) w = (s16)x003_msg_width((ENTRIES[k] & ITEM_ID_MASK) + BANK_ITEM_DESC_MSG);
             max = (s16)((s16)w >= max ? w : max);
         }
         DESC_WIN = x003_export2(0xA0, M_W(m, 0xDC) == 2 ? M_W(m, 0x108) : 0xA0, max + 6, 16, 0);
@@ -763,7 +763,7 @@ ORIG(0x06069360) s32 x011_desc(u8 *m, s32 sel)
         x003_export6(DESC_WIN);
         x003_style_reset();
         if (M_W(m, 0xDC) == 1) x003_text_at(SPELL_DESC_MSG(SPELL_ID(sel)), DESC_WIN, 2, 0);
-        if (M_W(m, 0xDC) == 2) x003_text_at((ENTRIES[sel] & 0x1FF) + BANK_ITEM_DESC_MSG, DESC_WIN, 2, 0);
+        if (M_W(m, 0xDC) == 2) x003_text_at((ENTRIES[sel] & ITEM_ID_MASK) + BANK_ITEM_DESC_MSG, DESC_WIN, 2, 0);
         return 0;
     case 4:
         x003_window_close_se(DESC_WIN);
@@ -780,7 +780,7 @@ ORIG(0x060694D4) s32 x011_enabled(u8 *m, s32 k)
     s32 kind = M_W(m, 0xDC);
     if (kind == 1) return SPELL_ID(k) ? 0 : -1;
     if (kind > 1) {
-        if (kind == 2) return ENTRIES[k] & 0x1FF ? 0 : -1;
+        if (kind == 2) return ENTRIES[k] & ITEM_ID_MASK ? 0 : -1;
         return 0;
     }
     if (kind == 0) return M_W(m, 0xF4 + 4 * k) == 0x22 ? -1 : 0;

@@ -893,9 +893,9 @@ ORIG(0x0602BBB4) s32 x002_new_game(void)
  * image's builder puts at the end of X002's code region (banks.h BANK_ITEM_ROWS) */
 ORIG(0x0602BC48) u8 *x002_item_row(s32 kind)
 {
-    if (OPT_SCENARIO_BANKS && (u32)((kind & 0x1FF) - BANK_ITEM_FIRST) < BANK_ITEM_ROWS_N)
-        return (u8 *)BANK_ITEM_ROWS + ((kind & 0x1FF) - BANK_ITEM_FIRST) * 24;
-    return (u8 *)0x0602D54C + (kind & 0x1FF) * 24;
+    if (OPT_SCENARIO_BANKS && (u32)((kind & ITEM_ID_MASK) - BANK_ITEM_FIRST) < BANK_ITEM_ROWS_N)
+        return (u8 *)BANK_ITEM_ROWS + ((kind & ITEM_ID_MASK) - BANK_ITEM_FIRST) * 24;
+    return (u8 *)ITEM_ROWS_REFERENCE + (kind & ITEM_ID_MASK) * 24;
 }
 
 /* is the unit in the list at 0x0602D544 (0xFF ended) of who may use items with rule 4 */
@@ -978,7 +978,7 @@ ORIG(0x0602BE80) s32 x002_equip(s32 id, s32 slot)
 {
     u8 *r = x002_record(id);
     s16 *it = ITEMS(r) + slot, *w;
-    s32 v = *it, kind = v & 0x1FF, q = x002_equip_slot(kind);
+    s32 v = *it, kind = v & ITEM_ID_MASK, q = x002_equip_slot(kind);
     if (x002_can_equip(id, kind)) return -1;
     w = WORN(r) + q;
     if (!*w) {
@@ -1032,7 +1032,7 @@ u8 *x002_spell_row(s16 sp);
 ORIG(0x0602BFE4) u32 x002_item_spell_type(s32 kind)
 {
     u8 *e = x002_item_row(kind);
-    return *x002_spell_row(SPELL_XGET(SPELL_PL_ITEM, kind & 0x1FF, &e[22]));
+    return *x002_spell_row(SPELL_XGET(SPELL_PL_ITEM, kind & ITEM_ID_MASK, &e[22]));
 }
 
 /* export 53: the unit's skill entry for its weapon's type (4 at +0x62: {type, ?, u16 points}), taken when missing;
@@ -1068,21 +1068,22 @@ ORIG(0x0602C060) s32 x002_skill_add(s32 id, s32 n)
 /* item counts (256 bytes each: the deals 0x06030DF0, rare items sold to shops; the depot 0x060311A0, items sent to
  * storage when a bag is full): a nibble per item (0-9; item k in byte k / 2, even high), or a byte (0-99) from 150 on
  * for items with row flag 0x80, by the index at 0x06036520 */
-#define RARE_INDEX ((u8 *)0x06036520)
-#define DEALS      ((u8 *)0x06030DF0)
-#define DEPOT      ((u8 *)0x060311A0)
+#define RARE_INDEX ((u8 *)ITEM_RARE_INDEX_REFERENCE)   /* 0x06036520 (registry_items.h) */
+#define DEALS      ((u8 *)ITEM_DEALS_REFERENCE)        /* 0x06030DF0 */
+#define DEPOT      ((u8 *)ITEM_DEPOT_REFERENCE)        /* 0x060311A0 */
 #define s1st_sound        CALLF(FN1ST(0x060128E8), void, (s32))
 #define s1st_debug_number CALLF(FN1ST(0x06014354), void, (s32, s32, s32))
 
-/* the rare-item index built (items 0-299); too many flagged items debug print "ERROR EXTENDED ITEMS TOO MANY." with
+/* the rare-item index built (items 0-299, S3's table: registry_items.h ITEM_COUNT_REFERENCE; the counters from byte 150,
+ * ITEM_RARE_FIRST_REFERENCE, to the table's end); too many flagged items debug print "ERROR EXTENDED ITEMS TOO MANY." with
  * a sound; the count is debug printed */
 ORIG(0x0602C0B4) void x002_rare_init(void)
 {
-    u8 *f = (u8 *)0x0602D54C + 3, *x = RARE_INDEX;
-    s32 next = 150, i;
-    for (i = 0; i < 300; i++, f += 24, x++) {
-        if (*f & 0x80) {
-            if (next > 255) {
+    u8 *f = (u8 *)ITEM_ROWS_REFERENCE + ITEM_ROW_FLAGS, *x = RARE_INDEX;
+    s32 next = ITEM_RARE_FIRST_REFERENCE, i;
+    for (i = 0; i < ITEM_COUNT_REFERENCE; i++, f += ITEM_ROW_SIZE, x++) {
+        if (*f & ITEM_F_BYTE_COUNT) {
+            if (next > ITEM_COUNTS_BYTES_REFERENCE - 1) {
                 s1st_debug_print(0x0602C094, 10, 10);
                 s1st_sound(0x202);
                 continue;
@@ -1092,7 +1093,7 @@ ORIG(0x0602C0B4) void x002_rare_init(void)
             *x = 0;
         }
     }
-    s1st_debug_number(next - 150, 10, 11);     /* (void: its only caller, new game, calls X033 next) */
+    s1st_debug_number(next - ITEM_RARE_FIRST_REFERENCE, 10, 11);     /* (void: its only caller, new game, calls X033 next) */
 }
 
 #ifdef PLATFORM_PC
@@ -1109,12 +1110,12 @@ ORIG(0x0602C0B4) void x002_rare_init(void)
  * each from the table's end down: banks.h BANK_ITEM_COUNT_AT) */
 ORIG(0x0602C140) s32 x002_count(u8 *t, s32 kind)
 {
-    s32 k = kind & 0x1FF, x;
+    s32 k = kind & ITEM_ID_MASK, x;
 #ifdef PLATFORM_PC
     u8 *c = PC_COUNTS(t);
     if (c && c[k]) return c[k];                 /* (P1b A) 10 or more: the plane's (only an item the table counts has a byte there) */
 #endif
-    if (k > 299) {
+    if (k >= BANK_ITEM_FIRST) {
         if (!OPT_SCENARIO_BANKS || k > BANK_ITEM_LAST) return -1;
         return t[BANK_ITEM_COUNT_AT(k)];
     }
@@ -1128,9 +1129,9 @@ ORIG(0x0602C140) s32 x002_count(u8 *t, s32 kind)
  * bytes, 0-9) */
 ORIG(0x0602C1A0) s32 x002_count_set(u8 *t, s32 kind, s32 v)
 {
-    s32 k = kind & 0x1FF, x, ret = 0;
+    s32 k = kind & ITEM_ID_MASK, x, ret = 0;
     u8 *p;
-    if (k > 299 && (!OPT_SCENARIO_BANKS || k > BANK_ITEM_LAST)) return -1;
+    if (k >= BANK_ITEM_FIRST && (!OPT_SCENARIO_BANKS || k > BANK_ITEM_LAST)) return -1;
     if (v < 0) {
         v = 0;
         ret = -1;
@@ -1140,7 +1141,7 @@ ORIG(0x0602C1A0) s32 x002_count_set(u8 *t, s32 kind, s32 v)
         /* (P1b A) the live depot or deals: up to PC_DEPOT_MOST of an item without a rare byte (a rare item's byte keeps 99, as on the
          * Saturn). A count already above the most (a game saved with 99, played on with 9: the Base edition) is not cut: only a raise
          * past both is refused. Above 9 the plane holds the count and the table 9 (the table's own clamp below then changes nothing) */
-        s32 rare = k <= 299 && RARE_INDEX[k], most = rare ? 99 : PC_DEPOT_MOST, had = p[k];
+        s32 rare = k < BANK_ITEM_FIRST && RARE_INDEX[k], most = rare ? 99 : PC_DEPOT_MOST, had = p[k];
         if (v > most && v > had) {
             v = most > had ? most : had;
             ret = -1;
@@ -1153,7 +1154,7 @@ ORIG(0x0602C1A0) s32 x002_count_set(u8 *t, s32 kind, s32 v)
         }
     }
 #endif
-    if (OPT_SCENARIO_BANKS && k > 299) {
+    if (OPT_SCENARIO_BANKS && k >= BANK_ITEM_FIRST) {
         if (v > 9) {
             v = 9;
             ret = -1;
@@ -1183,7 +1184,7 @@ ORIG(0x0602C1A0) s32 x002_count_set(u8 *t, s32 kind, s32 v)
 /* export 50: an item sold: with row flag 0x10 its deals count raised */
 ORIG(0x0602C220) s32 x002_deal_add(s32 kind)
 {
-    s32 k = kind & 0x1FF;
+    s32 k = kind & ITEM_ID_MASK;
     if (!(x002_item_row(k)[3] & 0x10)) return 0;
     return x002_count_set(DEALS, k, x002_count(DEALS, k) + 1);
 }
@@ -1191,7 +1192,7 @@ ORIG(0x0602C220) s32 x002_deal_add(s32 kind)
 /* export 51: kind's deals count (mode 0; mode 1 only for row flags 0x30; else 0) */
 ORIG(0x0602C270) s32 x002_deal_count(s32 kind, s32 mode)
 {
-    s32 k = kind & 0x1FF;
+    s32 k = kind & ITEM_ID_MASK;
     u8 *e = x002_item_row(k);
     if (mode == 0 || (mode == 1 && (e[3] & 0x30))) return x002_count(DEALS, k);
     return 0;
@@ -1212,7 +1213,7 @@ ORIG(0x0602C2F8) s32 x002_depot_add(s32 kind)
 /* export 74: kind's depot count, as export 51 (0 for item 0) */
 ORIG(0x0602C32C) s32 x002_depot_count(s32 kind, s32 mode)
 {
-    s32 k = kind & 0x1FF;
+    s32 k = kind & ITEM_ID_MASK;
     u8 *e = x002_item_row(k);
     if (!k) return 0;
     if (mode == 0 || (mode == 1 && (e[3] & 0x30))) return x002_count(DEPOT, k);
