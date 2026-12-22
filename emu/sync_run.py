@@ -101,6 +101,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 from campsel_nav import CampselNav, CHOICE                 # noqa: E402
 import crash_handlers                                       # noqa: E402
+import npc_visit as NV                                      # noqa: E402  (wfd1) --msg-log: X003's typing (text_state)
 
 GSP, TABLE, FLAGS, MSG = 0x0602A054, 0x06030260, 0x06030FA0, 0x06023B04
 CHARS, MONS, FIELD_MENU, FIELD = 0x06033BE0, 0x0602BAA0, 0x060304BB, 0x0602A06C
@@ -323,7 +324,8 @@ def main():
                     'row, once N switches are done, the forced wins from 600 frames into the battle (the AI-led force loses '
                     'S1 B15\'s third part, resumed at the HP of its bridge cut: 1:20:27)')
     ap.add_argument('--msg-log', action='store_true', help='log every change of the message counter (0x06023B04) with '
-                    'X022\'s skip flag: which lines were shown and which run unseen')
+                    'X022\'s skip flag: which lines were shown and which run unseen; "X had no text typed" when X003 typed '
+                    'nothing while the counter held X (a line the scene stepped over); also during --until-tail (wfd1)')
     ap.add_argument('--msg-shot', action='append', default=[], metavar='[BANK:]HEX', help='--msg-log: a screenshot when the counter '
                     'becomes this message (C id); (22 Dec 2026, wfp1) BANK: only in that bank (S1\'s and S2\'s C ids overlap)')
     ap.add_argument('--via', action='append', default=[], metavar='BANK:SCENE', help='(28 Nov 2026) SYNTHETIC: before the guide '
@@ -927,6 +929,21 @@ def main():
     sw_seen = {SPLIT_HOME: bytes(5), SPLIT_TMP2: bytes(5)}
     applied = [None]                                         # (27 Nov 2026) the last record applied: (battle id, frame)
     msg_last = [None]                                        # (27 Nov 2026) --msg-log: the last counter logged
+    msg_typed = [False]                                      # (22 Dec 2026, wfd1) X003 typed text while the counter held it
+
+    def msg_watch(sn_, sk_):
+        """(27 Nov 2026) --msg-log: every message counter change, with X022's skip. (22 Dec 2026, wfd1) and, when X003 typed
+        no text while the counter held its last value ("typing" never seen, npc_visit.text_state), the note "; X had no
+        text typed": a line the scene steps over with its own `+= 1` after a wait (S2 102's Zero 0x8D0 in the
+        Synchronology) holds the counter as long as a shown line does, so the counter alone can't tell them apart"""
+        m_ = h.r32(MSG)
+        if NV.text_state(h) == 'typing': msg_typed[0] = True
+        if m_ == msg_last[0]: return
+        nt_ = f'; {msg_last[0]:#x} had no text typed' if msg_last[0] is not None and not msg_typed[0] else ''
+        say(f'  frame {f}: message {m_:#x}{" (skip " + hex(sk_) + ")" if sk_ else ""} (bank {sn_.bank} scene {sn_.scene}){nt_}')
+        if (None, m_) in shot_msgs or (sn_.bank, m_) in shot_msgs: pend_shots.append((f + a.msg_shot_delay, m_))
+        msg_last[0] = m_
+        msg_typed[0] = False
     vias = [[int(x) for x in v.split(':')] + [False] for v in a.via]                 # (bank, scene, done)
     scene_shots = [[int(x) for x in v.split(':')] + [0] for v in a.scene_shot]      # (bank, scene, after, every, count, taken)
     scene_up = [0]                                           # the frame the scene on screen came up
@@ -1241,10 +1258,7 @@ def main():
             px_ = h.frame[0]
             lv_ = sum(px_[0::61]) / max(1, len(px_[0::61]))
             say(f'  frame {f}: picture level {lv_:.1f} (message {m:#x}{", skip " + hex(sk) if sk else ""}; --luma)')
-        if a.msg_log and m != msg_last[0]:                 # (27 Nov 2026) every message counter change, with X022's skip
-            say(f'  frame {f}: message {m:#x}{" (skip " + hex(sk) + ")" if sk else ""} (bank {snap.bank} scene {snap.scene})')
-            if (None, m) in shot_msgs or (snap.bank, m) in shot_msgs: pend_shots.append((f + a.msg_shot_delay, m))
-            msg_last[0] = m
+        if a.msg_log: msg_watch(snap, sk)                  # (27 Nov 2026) every message counter change, with X022's skip
         for ps_ in [x for x in pend_shots if x[0] <= f]:          # (28 Nov 2026) --msg-shot-delay: the window drawn by then
             pend_shots.remove(ps_)
             try: h.screenshot(os.path.join(a.out, f'msg_{snap.bank}_{ps_[1]:x}_{f}.png'))
@@ -1371,7 +1385,11 @@ def main():
             prev, pre, req, how_sw = after, after, None, 'by the game'
             if bad: stop = f'a failed check at {nm_}'; break
             if a.until and done >= a.until:
-                for _ in range(a.until_tail): step({PAD['B']} if _ % 40 in range(20, 24) else set()); split_watch(Snap(h, camp))
+                for _ in range(a.until_tail):
+                    step({PAD['B']} if _ % 40 in range(20, 24) else set())
+                    sn_ = Snap(h, camp)
+                    split_watch(sn_)
+                    if a.msg_log: msg_watch(sn_, h.r32(SKIP))   # (22 Dec 2026, wfd1) the lines after the last switch too
                 stop = f'--until {a.until}: done'; break
             continue
         if snap.bank != prev.bank:
