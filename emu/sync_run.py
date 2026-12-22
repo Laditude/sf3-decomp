@@ -375,6 +375,13 @@ def main():
                     '(its music queue, 0x06023880: ids up to 0xFF, the songs and the commands 0xF0-0xFF and 0), every change of '
                     'slot 0\'s music id (0x06023850) and of the SEQ group loaded (0x0602831C), with the frame, bank and scene: a '
                     'SONG line in the log each, and the run\'s song table in the report')
+    ap.add_argument('--vol-log', action='store_true', help='(22 Dec 2026, wfw1: the owner\'s note of 22 Dec, 0x19 not faded at '
+                    'the waterfall\'s switches) the music\'s level as the sound CPU has it, from sound RAM in a state taken every 2 '
+                    'frames while a switch\'s measure is open (--switch-black\'s window, the alternation\'s round end to the other '
+                    'battle lit), else every 8: the 68000 driver\'s song player 0 (sound RAM 0x9900: +0x40 its fade step, +0x42 '
+                    'the target, +0x48 the level, +0x4C paused) with its state byte (0x780), player 1\'s level and state byte '
+                    '(jingles, Unbroken Music\'s combat songs) and the chip\'s master volume (SCSP MVOL): a VOL line at each '
+                    'change but the level\'s, and at the level\'s when no fade runs or every 8 levels of a fade')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--colours', metavar='B:C,..', help='(pwc1, 10 Dec 2026) the build\'s start window colours by bank (0 S3, 1 S1, 2 S2, 3 PD): at every switch the entering bank\'s '
                     'colour (game state +0xF5) must be its start colour on a first entry, else the one it had when left; the cut\'s start too')
@@ -665,6 +672,63 @@ def main():
                     say(f'  frame {f}: SONG {nm_} at the start {v_:#x} (bank {cb_} scene {sc_})')
                 song_st[k_] = v_
 
+    # (22 Dec 2026, wfw1) --vol-log: the 68000 driver's players as it keeps them in sound RAM (decomp/drv68k: PLAYER(n) =
+    # 0x9900 + 96 n; +0x40 the fade's step, 1 up, 0xFFFF down, 0 none; +0x42 its target; +0x48 the level now, 0-0x7F; +0x4C 0xFF
+    # while paused by command 03; the state bytes at 0x780 + 2 n, bit 0 a song on, bit 2 a fade running) and the chip's master
+    # volume, read from the core's state (work RAM is all Host.read maps). The state's SCSP section is found once and its
+    # place checked at each read (the state's layout does not change within a run)
+    vol_st = dict(buf=None, at=None, last=None, lv=None, n=0, err=None)
+
+    def vol_find(mv):
+        p_ = 32
+        while p_ + 36 <= len(mv):
+            nm_ = bytes(mv[p_:p_ + 32]).rstrip(b'\0'); ln_ = struct.unpack_from('<I', mv, p_ + 32)[0]
+            if nm_ == b'SCSP':
+                q_, e_, at_ = p_ + 36, p_ + 36 + ln_, {}
+                while q_ < e_:
+                    nl_ = mv[q_]; vn_ = bytes(mv[q_ + 1:q_ + 1 + nl_]); vs_ = struct.unpack_from('<I', mv, q_ + 1 + nl_)[0]
+                    if vn_ in (b'RAM', b'MVOL'): at_[vn_.decode()] = (q_ + 5 + nl_, vs_, q_, vn_)
+                    q_ += 5 + nl_ + vs_
+                return at_ if 'RAM' in at_ and at_['RAM'][1] >= 0x80000 else None
+            p_ += 36 + ln_
+        return None
+
+    def vol_sample():
+        if (swm[0] is not None or altm[0] is not None) and not f % 2: pass
+        elif f % 8: return
+        import ctypes as C_
+        L_ = h.lib; n_ = L_.retro_serialize_size()
+        if vol_st['buf'] is None or len(vol_st['buf']) != n_:
+            vol_st['buf'] = C_.create_string_buffer(n_); vol_st['at'] = None
+        if not L_.retro_serialize(vol_st['buf'], n_):
+            vol_st['err'] = 'serialize failed'; return
+        mv = memoryview(vol_st['buf']).cast('B')
+        at_ = vol_st['at']
+        if at_ is None or any(bytes(mv[q_ + 1:q_ + 1 + len(vn_)]) != vn_ for _, _, q_, vn_ in at_.values()):
+            if bytes(mv[:8]) != b'MDFNSVST':
+                vol_st['err'] = 'the state is not a Mednafen state'; return
+            at_ = vol_st['at'] = vol_find(mv)
+            if at_ is None:
+                vol_st['err'] = 'no SCSP RAM in the state'; return
+        r0 = at_['RAM'][0]
+        w_ = lambda ad: mv[r0 + ad] | mv[r0 + ad + 1] << 8          # (sound RAM is kept as little-endian 16-bit words)
+        b_ = lambda ad: mv[r0 + (ad ^ 1)]
+        mvol = mv[at_['MVOL'][0]] if 'MVOL' in at_ else -1
+        p0 = 0x9900
+        cur = dict(on=b_(0x780), pause=b_(p0 + 0x4C), step=w_(p0 + 0x40), target=w_(p0 + 0x42), on1=b_(0x782),
+                   lv1=w_(0x9960 + 0x48), mvol=mvol)
+        lv = w_(p0 + 0x48)
+        vol_st['n'] += 1
+        last = vol_st['last']
+        if last != cur or (vol_st['lv'] is not None and lv != vol_st['lv'] and (cur['step'] == 0 or abs(lv - vol_st['lv']) >= 8
+                                                                                 or lv == cur['target'])) or vol_st['lv'] is None:
+            try: cb_ = h.read(camp + C_BANK, 1)[0]
+            except Exception: cb_ = -1
+            say(f'  frame {f}: VOL slot 0 level {lv:#x} step {cur["step"]:#x} target {cur["target"]:#x} paused {cur["pause"]:#x} '
+                f'state {cur["on"]:#x}; slot 1 level {cur["lv1"]:#x} state {cur["on1"]:#x}; master {cur["mvol"]} '
+                f'(bank {cb_} scene {scene()[0]}; music id {h.r32(0x06023850):#x})')
+            vol_st['last'] = cur; vol_st['lv'] = lv
+
     def step(buttons):
         nonlocal f
         m = h.r32(MSG)
@@ -687,6 +751,7 @@ def main():
         if altm[0] is not None: alt_sample()
         if swm[0] is not None: sw_sample()
         if a.song_log: song_sample()
+        if a.vol_log: vol_sample()
 
     def bypass(choice):
         """--bypass-select (SYNTHETIC): the title scene's call of the Campaign select's overlay (X1OPMOV: the pool word
