@@ -24,6 +24,18 @@
 #define x006_fp_ceiling CALLF(0x06047330, s32, (u8 *))   /* X006 HELPER: the kind, an indoor ceiling */
 #endif
 
+/* (xsfit3, 18 Dec 2026) X003's room in the Definitive builds (SCENARIO_BANKS: the relink links every function's C, and the
+ * items' text is a hole in the module's region): the file is compiled without jump tables (x003_expand, 0x060379D8,
+ * 0x06039608, 0x06038F88 and 0x06037700 lose theirs; a function without a braf also has its calls relaxed,
+ * tools/decomp/sh_noalign.py) and without loop-invariant motion. PC Native's choice (the owner's plan, Changing Weather):
+ * 22 functions 308 bytes smaller, 3 functions 16 bytes larger, 292 bytes fewer in all (16,284 -> 15,992). That choice
+ * with the original US Scenario 1, whose items' text is 1,600 bytes (the translation's 1,544), left X003 12 bytes in pieces
+ * too small for its 500-byte function 0x06036B40 (PC Native's Saturn build, 18 Dec). The same C, compiled otherwise: what the
+ * game does is unchanged. Without SCENARIO_BANKS (the Base build, the packed builds) the objects are as before */
+#if OPT_SCENARIO_BANKS && !defined(PLATFORM_PC)
+#pragma GCC optimize("no-jump-tables", "no-move-loop-invariants")
+#endif
+
 #define GS                  ((u8 *)MEM32(0x0602A054))              /* the game state */
 #define NO_BIT_TESTS        __attribute__((optimize("no-bit-tests")))   /* a chain of == lowered to a bit mask
                                                                       needs libgcc's variable shift */
@@ -2748,7 +2760,7 @@ ORIG(0x0603ACC8) void x003_debug_menu(void)
 #ifdef PLATFORM_PC
     cart_debug_menu();
 #else
-    if (CART_CODE_READY())
+    if (CART_HOOK_READY())                         /* (xsfit) no test where 1ST's boot loads the block (cart_map.h CART_CODE_AT_BOOT) */
         CART_CALL(cart_debug_menu, void, (void))();
 #endif
 #elif OPT_DEBUG_ROOM

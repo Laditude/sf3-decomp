@@ -23,7 +23,16 @@
 #include "registry_spells.h" /* OPT_EXTENDED_SPELLS (phase 4): SPX_BEH: the id a spell's field rules follow */
 #include "blacksmith.h"    /* OPT_BLACKSMITH: a tempered weapon's sparkle on its item icon (BS_SPARKLE) */
 
-#define NO_TABLES           __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* a value
+/* (xsfit3, 18 Dec 2026) X008's room in the Definitive builds (SCENARIO_BANKS: the relink links every function's C): compiled
+ * as x003.c there, without jump tables and loop-invariant motion. The owner's plan with the Extended Spells: 23 functions
+ * 240 bytes smaller, 4 functions 24 bytes larger, 216 bytes fewer (26,368 -> 26,152). Before, the Spells' look-ups (96
+ * bytes in x008_field_effect, x008_magic_menu, x008_info_panel, x008_list_draw) left X008 12 bytes short. The same C,
+ * compiled otherwise: what the game does is unchanged. Without SCENARIO_BANKS the objects are as before */
+#if OPT_SCENARIO_BANKS && !defined(PLATFORM_PC)
+#pragma GCC optimize("no-jump-tables", "no-move-loop-invariants")
+#endif
+
+#define NO_TABLES          __attribute__((optimize("no-tree-switch-conversion", "no-jump-tables")))   /* a value
                                                                       chosen by cases stays code (GCC makes a
                                                                       table in .rodata, outside the slots) */
 
