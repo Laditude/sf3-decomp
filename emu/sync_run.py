@@ -1084,8 +1084,8 @@ def main():
         gone = [d for d in prev.done if d not in snap.done]
         armbit = retry['after'] - 1 if retry else None
         if gone and all(d in alt_seq for d in gone):        # (22 Dec 2026, wfp2) X039 cleared the alternation's bits before
-            prev = snap                                      # its move (each fires every round): no retry
-            continue
+            prev.done = [d for d in prev.done if d not in gone]   # its move (each fires every round): no retry (a new bit
+            gone = []                                        # in the same frame is still the switch)
         if gone:
             retries.append((f, gone, snap.bank, snap.scene))
             say(f'  frame {f}: RETRY the waterfall\'s done bits {gone} cleared (bank {snap.bank} scene {snap.scene}): switch '
