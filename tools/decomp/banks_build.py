@@ -2969,8 +2969,8 @@ def banks(a):
     f += bytes(pad_to(len(f)) - len(f))
     open(os.path.join(OUT_BANKS, f'_BANK{SC["bank"]}.BIN'), 'wb').write(f)
     rep.append(f'{SCEN} bank file: {len(f)} bytes, resident {resident} (head {HEAD}, ' + ', '.join(f'{n} {len(b)}' for n, b in blocks)
-               + f'); new game: scene {sc} entry {en}, joins {joins}, gold {gold}, version {ver:#x}, X033 file '
-                 f'{s3["X033.BIN"]}; swaps ' + ', '.join(f'{a} -> {b}' for a, b in sw))
+               + f'); new game to {at_["ng"] + len(newg)} of the buffer\'s {BUFFER_BYTES}: scene {sc} entry {en}, joins {joins}, '
+                 f'gold {gold}, version {ver:#x}, X033 file {s3["X033.BIN"]}; swaps ' + ', '.join(f'{a} -> {b}' for a, b in sw))
     # the S3 bank file: no tables of its own; one portal, Complete S1's start: S3's opening (0x2B) after a new game
     # (BANKS_OWN_TITLE: unused, the layer booting into the scenario's bank; kept, so the file ids stay)
     portal = struct.pack('>HBBHH', 0x2B, SC['bank'], 1, sc, en)  # BankPortal: number, the bank, BANK_PORTAL_NEW_GAME

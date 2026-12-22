@@ -2851,8 +2851,9 @@ condition (`flag1`, always 0) and has one store action, MERGE_ALL on a move that
 the merge's force. Only the layer built with `BANK_SYNC` reads it (`bank_transition`); every other layer's object is
 byte-identical (no build without the Synchronology has transitions), and the Synchronology's layer is 108 bytes smaller
 before relaxing (its `bank_scene_request`, where `bank_transition` is inlined: 0x3B4 -> 0x348). No RAM, no read and no
-gameplay change. The fit check (`fitcheck.py`) does not build the bank files, so it did not catch this; the image's bank
-step was the first to stop.
+gameplay change. The fit check (`fitcheck.py`) did not build the bank files, so it passed this head (wfp1_fith) and the
+image's bank step was the first to stop; since 22 Dec 2026 its 'on' run writes them after the relink (banks_build.py `banks`,
+S1's or S2's, both for ALL) and lists each bank file's resident part and new game against the buffer, DOES NOT FIT past it.
 
 ### 18.3 Tests
 
