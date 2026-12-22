@@ -438,6 +438,7 @@ static inline __attribute__((always_inline)) void su_camp_body(u8 *buf, s32 op)
  * 0 the file's block (found among its blocks, by the file's size) back into its home, or the home cleared when the file
  * has none (a Continue); 2 the home cleared (a carry-over: the new game has no waiting battle). (wfw1, WX3 A) The restart
  * copy with it each time: after the record in the block (version 2), back on a Continue of such a file, else cleared */
+#if OPT_SPLIT_BATTLE
 static inline __attribute__((always_inline)) void su_cont_body(u8 *buf, s32 op)
 {
     u8 *p = buf + SU_BLOCKS_AT, *end = buf + MEM32(buf) + 8;
@@ -468,6 +469,32 @@ static inline __attribute__((always_inline)) void su_cont_body(u8 *buf, s32 op)
     *(u8 *)SU_CONT_REC = 0;
     *(u8 *)SU_RST_REC = 0;
 }
+#else
+/* (wfw1) a build without SPLIT_BATTLE (the Standalones) never calls su_cont (SU_CONT_BLOCK 0), but X039 compiles it as its
+ * own function: the body before WX3, unchanged, so that those builds' X039 stays as it was (the version 2 block above needs
+ * SU_CONT_VERSION and SU_RST_REC, which only SPLIT_BATTLE has) */
+static inline __attribute__((always_inline)) void su_cont_body(u8 *buf, s32 op)
+{
+    u8 *p = buf + SU_BLOCKS_AT, *end = buf + MEM32(buf) + 8;
+    if (op == 1) {
+        p += SU_KEEP ? 4 + SU_KEEP_BYTES(SU_KEEP) : 0;
+        p[0] = SU_BLK_CONT;
+        p[1] = 1;
+        /* (13 Dec 2026, review) the size a byte at a time: after a storage block of odd size (the names, 855 bytes) p + 2 is odd,
+         * and a word store there is an address error on the Saturn */
+        p[2] = SU_CONT_BYTES >> 8;
+        p[3] = SU_CONT_BYTES & 0xFF;
+        SU_MEMCPY(p + 4, (u8 *)SU_CONT_REC, SU_CONT_BYTES);
+        return;
+    }
+    for (; !op && p + 4 <= end; p += 4 + (p[2] << 8 | p[3]))
+        if (p[0] == SU_BLK_CONT && (p[2] << 8 | p[3]) == SU_CONT_BYTES) {
+            SU_MEMCPY((u8 *)SU_CONT_REC, p + 4, SU_CONT_BYTES);
+            return;
+        }
+    *(u8 *)SU_CONT_REC = 0;
+}
+#endif
 
 /* su_skill (Skill Tree phase 2): OP 1 the cartridge's skill state into the file's block, after the others (a save; zeros without
  * the cartridge). OP 0 (a Continue or a carry-over, before the records unpack over the blocks): the file's block (found among
