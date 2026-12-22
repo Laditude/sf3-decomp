@@ -224,6 +224,25 @@ def shared_mask(flags):
     return bytes(m)
 
 
+def picture_level(fr0, pixfmt):
+    """(22 Dec 2026, wfp1; helper wfs3's) the picture's level: the mean of max(R, G, B) over every 4th pixel of every 4th
+    line, and the share of those above 24 (0 to 1)"""
+    data, w, hh, pitch = fr0
+    tot = n = lit = 0
+    if pixfmt == 1:                                          # XRGB8888, little-endian B, G, R, X
+        for y in range(0, hh, 4):
+            row = data[y * pitch:y * pitch + w * 4]
+            mx = list(map(max, row[2::16], row[1::16], row[0::16]))
+            tot += sum(mx); n += len(mx); lit += sum(1 for v in mx if v > 24)
+    else:
+        for y in range(0, hh, 4):
+            px = struct.unpack_from('<%dH' % w, data, y * pitch)[::4]
+            if pixfmt == 2: mx = [max((p >> 11) << 3, ((p >> 5) & 63) << 2, (p & 31) << 3) for p in px]
+            else: mx = [max(((p >> 10) & 31) << 3, ((p >> 5) & 31) << 3, (p & 31) << 3) for p in px]
+            tot += sum(mx); n += len(mx); lit += sum(1 for v in mx if v > 24)
+    return (tot / n, lit / n) if n else (-1.0, -1.0)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('image'); ap.add_argument('out')
@@ -280,8 +299,8 @@ def main():
                     'S1 B15\'s third part, resumed at the HP of its bridge cut: 1:20:27)')
     ap.add_argument('--msg-log', action='store_true', help='log every change of the message counter (0x06023B04) with '
                     'X022\'s skip flag: which lines were shown and which run unseen')
-    ap.add_argument('--msg-shot', action='append', default=[], metavar='HEX', help='--msg-log: a screenshot when the counter '
-                    'becomes this message (C id)')
+    ap.add_argument('--msg-shot', action='append', default=[], metavar='[BANK:]HEX', help='--msg-log: a screenshot when the counter '
+                    'becomes this message (C id); (22 Dec 2026, wfp1) BANK: only in that bank (S1\'s and S2\'s C ids overlap)')
     ap.add_argument('--via', action='append', default=[], metavar='BANK:SCENE', help='(28 Nov 2026) SYNTHETIC: before the guide '
                     'moves to the due switch\'s scene it moves to this scene first (once, in the order given), so a scene the '
                     'forced moves skip is on screen (--scene-shot there)')
@@ -296,8 +315,15 @@ def main():
                     'battle row, FRAMES (default 600) after its record was applied (a split battle resumed), its leader to 0 HP '
                     'once (the battle lost: the waterfall\'s retry). (28 Nov 2026) A small FRAMES puts it before the first turn '
                     'X007 checks: a turn already under way can reach the battle\'s next cut first (sync5_lossA3)')
-    ap.add_argument('--luma', metavar='HEX:N', help='(28 Nov 2026) from the message counter becoming HEX (C id), for N '
-                    'frames: the picture\'s mean level every 4 frames (a fade shows as steps, a cut to black as one jump)')
+    ap.add_argument('--luma', metavar='[BANK:]HEX:N', help='(28 Nov 2026) from the message counter becoming HEX (C id), for N '
+                    'frames: the picture\'s mean level every 4 frames (a fade shows as steps, a cut to black as one jump); '
+                    '(22 Dec 2026, wfp1) BANK: only in that bank')
+    ap.add_argument('--fade-csv', help='(22 Dec 2026, wfp1; wfs3\'s sync_run copy\'s) every frame while --fade-scene is on screen, '
+                    'to this CSV: bank, scene, message counter, skip flag, text window, 1ST\'s fade state, SGL\'s TV mode image, '
+                    'the picture\'s level and the share of lit pixels')
+    ap.add_argument('--fade-scene', metavar='BANK:SCENE', help='--fade-csv: the scene whose frames are written (and 300 after it)')
+    ap.add_argument('--fade-shots', action='store_true', help='with --fade-csv: a picture when the picture goes dark or comes back '
+                    '(at most 400)')
     ap.add_argument('--cart', choices=('none', '4mb'), default='none')
     ap.add_argument('--colours', metavar='B:C,..', help='(pwc1, 10 Dec 2026) the build\'s start window colours by bank (0 S3, 1 S1, 2 S2, 3 PD): at every switch the entering bank\'s '
                     'colour (game state +0xF5) must be its start colour on a first entry, else the one it had when left; the cut\'s start too')
@@ -321,7 +347,9 @@ def main():
     loss_after = {tuple(int(x) for x in v.split(':')[:2]): int(v.split(':')[2]) if v.count(':') > 1 else 600
                   for v in a.force_loss}
     lost_at, again = [None], [None]                          # (28 Nov 2026) a forced loss: (bank, row, frame); a row to fight again
-    luma_msg, luma_n = (int(a.luma.split(':')[0], 16), int(a.luma.split(':')[1])) if a.luma else (None, 0)
+    lp_ = a.luma.split(':') if a.luma else []
+    luma_bank = int(lp_.pop(0)) if len(lp_) == 3 else None   # (22 Dec 2026, wfp1) [BANK:]HEX:N
+    luma_msg, luma_n = (int(lp_[0], 16), int(lp_[1])) if lp_ else (None, 0)
     luma_from = [None]
     quick_win = {tuple(int(x) for x in v.split(':')[:2]): int(v.split(':')[2]) for v in a.quick_win}
     shared = shared_mask(table['shared_flags'])
@@ -424,6 +452,49 @@ def main():
         if not here: prep['since'] = None
         prep['on'] = here
 
+    # (22 Dec 2026, wfp1; helper wfs3's sync_run copy's --fade-csv, 21 Dec 2026) every frame of one scene: what the picture
+    # shows and why: the message counter and X022's skip flag, the text window (npc_visit.text_state), 1ST's fade (FADE_CUR
+    # r g b 0x06021938, FADE_STEP 0x0602193E, FADE_LEN 0x06021940, FADE_MODE 0x06023B18, FADE_DONE 0x06021971), SGL's TV mode
+    # image (0x060FFCC0: bit 15 the display on) and the picture itself (picture_level). A picture when it goes dark or comes
+    # back (--fade-shots)
+    fade_csv, fade_dark, fade_nshots, fade_last = [None], [None], [0], [None]
+    fade_sc = tuple(int(x) for x in a.fade_scene.split(':')) if a.fade_scene else None
+    if a.fade_csv:
+        fade_csv[0] = open(a.fade_csv, 'w', buffering=1 << 16)
+        import atexit; atexit.register(fade_csv[0].close)
+        fade_csv[0].write('frame,bank,scene,entry,msg,skip,text,fade_r,fade_g,fade_b,fade_step,fade_len,fade_mode,fade_done,'
+                          'tvmd,luma,lit,w,h\n')
+
+    def fade_row():
+        try:
+            import npc_visit as NV
+            g_ = h.r32(GSP)
+            sc_, en_ = (h.r16(g_ + 0x10), h.r16(g_ + 0x12)) if 0x06000000 <= g_ < 0x06100000 else (-1, -1)
+            bk_ = h.read(camp + C_BANK, 1)[0]
+            if fade_sc is not None:
+                if (bk_, sc_) == fade_sc: fade_last[0] = f
+                elif fade_last[0] is None or f - fade_last[0] > 300: return
+            sk_ = struct.unpack('>i', h.read(0x06023AF8, 4))[0]
+            ts_ = NV.text_state(h) or '-'
+            fr_, fg_, fb2_, fst_, fln_ = struct.unpack('>hhhHH', h.read(0x06021938, 10))
+            fm_, fd_, tv_ = h.r32(0x06023B18), h.read(0x06021971, 1)[0], h.r16(0x060FFCC0)
+            lu_, lit_, w_, hh_ = -1.0, -1.0, 0, 0
+            fr0 = h.frame
+            if fr0:
+                lu_, lit_ = picture_level(fr0, h.pixfmt)
+                w_, hh_ = fr0[1], fr0[2]
+            fade_csv[0].write(f'{f},{bk_},{sc_},{en_},{h.r32(MSG):#x},{sk_:#x},{ts_},{fr_},{fg_},{fb2_},{fst_},{fln_},{fm_:#x},{fd_},'
+                              f'{tv_:#06x},{lu_:.1f},{lit_:.3f},{w_},{hh_}\n')
+            dk_ = lu_ >= 0 and lu_ < 3.0
+            if a.fade_shots and dk_ != fade_dark[0] and fade_nshots[0] < 400:
+                try: h.screenshot(os.path.join(a.out, f'fade_{"dark" if dk_ else "lit"}_{bk_}_{sc_}_{f}.png'))
+                except Exception: pass
+                fade_nshots[0] += 1
+            fade_dark[0] = dk_
+        except Exception as e_:
+            if not getattr(fade_row, 'warned', False):
+                fade_row.warned = True; say(f'# --fade-csv: frame {f}: {e_!r}')
+
     def step(buttons):
         nonlocal f
         m = h.r32(MSG)
@@ -442,6 +513,7 @@ def main():
         if f in a.save_at: h.save_state(os.path.join(a.out, f'at_{f}.state'))
         if a.cards: card_check()
         if a.prep_watch: prep_check()
+        if fade_csv[0] is not None: fade_row()
 
     def bypass(choice):
         """--bypass-select (SYNTHETIC): the title scene's call of the Campaign select's overlay (X1OPMOV: the pool word
@@ -719,7 +791,7 @@ def main():
     vias = [[int(x) for x in v.split(':')] + [False] for v in a.via]                 # (bank, scene, done)
     scene_shots = [[int(x) for x in v.split(':')] + [0] for v in a.scene_shot]      # (bank, scene, after, every, count, taken)
     scene_up = [0]                                           # the frame the scene on screen came up
-    shot_msgs = {int(x, 16) for x in a.msg_shot}
+    shot_msgs = {(int(x.split(':')[0]) if ':' in x else None, int(x.split(':')[-1], 16)) for x in a.msg_shot}   # (bank or None, C id)
     pend_shots = []                                          # (frame due, message): screenshots to take
     retries = []                                             # (27 Nov 2026) the waterfall's retries: (frame, bits cleared, bank)
     pre_held = set()                                         # (27 Nov 2026) --from: records waiting in the state (not compared)
@@ -895,18 +967,18 @@ def main():
                     f'{[hex(h.r16(0x06048750 + 2 * k)) for k in range(min(h.r16(0x0604873C), 8))]}, map header {h.r32(0x06048700):#x}')
                 ss[5] += 1
         m = h.r32(MSG)
-        if luma_msg is not None and luma_from[0] is None and m == luma_msg: luma_from[0] = f
+        if luma_msg is not None and luma_from[0] is None and m == luma_msg and luma_bank in (None, snap.bank): luma_from[0] = f
         if luma_from[0] is not None and f - luma_from[0] <= luma_n and (f - luma_from[0]) % 4 == 0 and getattr(h, 'frame', None):
             px_ = h.frame[0]
             lv_ = sum(px_[0::61]) / max(1, len(px_[0::61]))
             say(f'  frame {f}: picture level {lv_:.1f} (message {m:#x}{", skip " + hex(sk) if sk else ""}; --luma)')
         if a.msg_log and m != msg_last[0]:                 # (27 Nov 2026) every message counter change, with X022's skip
             say(f'  frame {f}: message {m:#x}{" (skip " + hex(sk) + ")" if sk else ""} (bank {snap.bank} scene {snap.scene})')
-            if m in shot_msgs: pend_shots.append((f + a.msg_shot_delay, m))
+            if (None, m) in shot_msgs or (snap.bank, m) in shot_msgs: pend_shots.append((f + a.msg_shot_delay, m))
             msg_last[0] = m
         for ps_ in [x for x in pend_shots if x[0] <= f]:          # (28 Nov 2026) --msg-shot-delay: the window drawn by then
             pend_shots.remove(ps_)
-            try: h.screenshot(os.path.join(a.out, f'msg_{ps_[1]:x}_{f}.png'))
+            try: h.screenshot(os.path.join(a.out, f'msg_{snap.bank}_{ps_[1]:x}_{f}.png'))
             except Exception: pass
         moved = m not in msgs or scene() != last
         msgs.add(m)
