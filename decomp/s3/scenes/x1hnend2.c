@@ -157,30 +157,11 @@ ORIG(0x0605E32C) void f_0605E32C(void)
     uVar4 = uVar4 + 1 & 0xff;
   } while (uVar4 < 0x14);
   f_0605EBA0();
-  uVar4 = s1st_rand16();
-  (*(volatile u32 *)0x06063F20) =
-       uVar4 + ((int)uVar4 / 300 + ((int)uVar4 >> 0x1f) + (uint)((uVar4 & 0x80000000) != 0)) * -300
-       + -600;
-  uVar4 = s1st_rand16();
-  (*(volatile u32 *)0x06063F24) =
-       uVar4 + ((int)uVar4 / 300 + ((int)uVar4 >> 0x1f) + (uint)((uVar4 & 0x80000000) != 0)) * -300
-       + -600;
-  uVar4 = s1st_rand16();
-  (*(volatile u32 *)0x06063F28) =
-       uVar4 + ((int)uVar4 / 300 + ((int)uVar4 >> 0x1f) + (uint)((uVar4 & 0x80000000) != 0)) * -300
-       + -600;
-  uVar4 = s1st_rand16();
-  (*(volatile u32 *)0x06063F2C) =
-       uVar4 + ((int)uVar4 / 300 + ((int)uVar4 >> 0x1f) + (uint)((uVar4 & 0x80000000) != 0)) * -300
-       + -600;
-  uVar4 = s1st_rand16();
-  (*(volatile u32 *)0x06063F30) =
-       uVar4 + ((int)uVar4 / 300 + ((int)uVar4 >> 0x1f) + (uint)((uVar4 & 0x80000000) != 0)) * -300
-       + -600;
-  uVar4 = s1st_rand16();
-  (*(volatile u32 *)0x06063F34) =
-       uVar4 + ((int)uVar4 / 300 + ((int)uVar4 >> 0x1f) + (uint)((uVar4 & 0x80000000) != 0)) * -300
-       + -600;
+  /* the six random delays at 0x06063F20-0x06063F34, each rand16 % 300 - 600 in that order (18 Dec 2026, syc12: one loop
+   * for Ghidra's six copies of the signed remainder, uVar4 - ((int)uVar4 / 300) * 300 - 600, the same values; the function
+   * with sycl2's card gate below now fits its 1,548-byte slot in a packed build with no switch) */
+  for (uVar4 = 0; uVar4 < 6; uVar4++)
+    ((volatile s32 *)0x06063F20)[uVar4] = s1st_rand16() % 300 - 600;
   s1st_task_add(FN(0x0605EC60),0x100);
   iVar2 = f_0605FD88(0x25);
   *(undefined1 *)(iVar2 + 0x5c) = 0;

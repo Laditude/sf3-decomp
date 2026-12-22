@@ -463,7 +463,9 @@ ORIG(0x0605F0D8) s32 bar_farewell(void)
     s1st_sound_cmd(240);
     x003_msg_window(0xA39, 160, 100, 0x101);
     x022_wait(30);
-    sc_title_card(2, 1);
+    /* (18 Dec 2026, syc12) the Synchronology (the owner's SYC11 "A)"): no S3 "Chapter 2 End" card or jingle;
+     * the summary above shows, and what the card leaves is done (scene.h SYNC_OWN_END_CARD: flag 0x119, the heal and the save offer) */
+    if (bank_sync_on()) SYNC_OWN_END_CARD(); else sc_title_card(2, 1);
     MEM8(BAR_MAP_HEADER) &= 8;
     x002_flag_clear(0x113);
     MEM32(BAR_EXIT_STATE + 4) = 5;

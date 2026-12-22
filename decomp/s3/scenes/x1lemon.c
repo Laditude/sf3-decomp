@@ -1939,7 +1939,9 @@ ORIG(0x06060FEC) void f_06060FEC(void)
   x022_wait(0x1e);
   x003_msg_window(0xa34,0xa0,100,0x101);
   x022_wait(0x1e);
-  f_06064B98(6,1);
+  /* (18 Dec 2026, syc12) the Synchronology (the owner's SYC11 "A)"): no S3 "Chapter 6 End" card or jingle;
+   * the summary above shows, and what the card leaves is done (scene.h SYNC_OWN_END_CARD: flag 0x119, the heal and the save offer) */
+  if (bank_sync_on()) SYNC_OWN_END_CARD(); else f_06064B98(6,1);
   *(undefined4 *)((*(volatile u32 *)0x0602A06C) + 4) = 5;
   x002_cutscene_end();
   return;
