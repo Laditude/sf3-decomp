@@ -1,5 +1,5 @@
 {
- "about": "The files a Saturn image build uses from each toolchain set (22 Dec 2026, sat1): what the owner's Definitive plan read from a copy of the sets, with nothing else on the PATH and this PC's folders off (their last-access times; jobq sat1_trial3). root: the set's folder in an install's saturn_toolchain folder; bin: its program folder below root; files: [path below root, size, SHA-1]. tools/build_paths.py copy DEST copies them. docs/BUILDING.md.",
+ "about": "The files a Saturn image build uses from each toolchain set (22 Dec 2026, sat1): what the owner's Definitive plan read from a copy of the sets, with nothing else on the PATH and this PC's folders off (their last-access times; jobq sat1_trial3). The m68k set's host programs and DLLs are stripped (22 Dec 2026, sat2; tools/drv68k/build_toolchain.sh --strip; libgcc.a as built): 57,078,292 bytes, was 871,913,055. root: the set's folder in an install's saturn_toolchain folder; bin: its program folder below root; files: [path below root, size, SHA-1]. tools/build_paths.py copy DEST copies them. docs/BUILDING.md.",
  "sets": {
   "sh2": {"root": "sh2eb-elf", "bin": "bin", "files": [
    ["bin/libgmp-10.dll", 681231, "64f244709d7504a9f0433903dd6b19ed37ef9632"],
@@ -19,19 +19,19 @@
    ["sh-elf/bin/as.exe", 1701888, "dbd346d2eefeb677ab4d106beb655c305ad23132"]
   ]},
   "m68k": {"root": "m68k-elf", "bin": "bin", "files": [
-   ["bin/m68k-elf-gcc.exe", 9153883, "c00e05a59ab92d24f2ccf3dfd177ecfc245546b0"],
-   ["bin/m68k-elf-nm.exe", 7753263, "91858cd840ac6968d6459351982b0af69e46efbd"],
-   ["bin/m68k-elf-objcopy.exe", 8909664, "b0bd7f287b8e97c95db5a84133411c596c19ec3d"],
-   ["bin/m68k-elf-objdump.exe", 12887522, "3bfdf615a875f9468a3b95bb643b53f5bf1fa82f"],
-   ["lib/bfd-plugins/libdep.dll", 42746, "a3aef889f626896e7d48035062712cfb5ef0774b"],
+   ["bin/m68k-elf-gcc.exe", 1847296, "7563395bb7b49e86394507176d860bddf6c8b0b5"],
+   ["bin/m68k-elf-nm.exe", 927232, "ca4203d36d471f2d94c035f3dc9bf7c2ebeafa2b"],
+   ["bin/m68k-elf-objcopy.exe", 1053696, "d7a8f59533ce49ffbc5dcabce9d7908e87c23282"],
+   ["bin/m68k-elf-objdump.exe", 1588224, "bf7b559327ec1f4247251c274839bc2da5dec195"],
+   ["lib/bfd-plugins/libdep.dll", 12798, "44f8ae24741ccf4e94bc06c7ca7b3db364189e2c"],
    ["lib/gcc/m68k-elf/14.2.0/libgcc.a", 644128, "e44456d9712e1f447da012ce377ed77da0e85647"],
-   ["libexec/gcc/m68k-elf/14.2.0/cc1.exe", 403111453, "fc8209bf51cadb5fd5ac5a39f4bca4b744f7f3b3"],
-   ["libexec/gcc/m68k-elf/14.2.0/collect2.exe", 6592015, "8d955adbd9e4fd15d8a13aaeee5040f33b69f003"],
-   ["libexec/gcc/m68k-elf/14.2.0/liblto_plugin.dll", 508792, "455ea71094ade7d67700bb7d72e4a83c325c9697"],
-   ["libexec/gcc/m68k-elf/14.2.0/lto-wrapper.exe", 8697068, "6a429fdd61ce9347840c236cb78e0bbbfb11a823"],
-   ["libexec/gcc/m68k-elf/14.2.0/lto1.exe", 389418837, "b710c96e8b6fa9161794c76968db299a1091784f"],
-   ["m68k-elf/bin/as.exe", 11092202, "0a2d43cb3bb91581aff6a32b28d282f7828ab0ba"],
-   ["m68k-elf/bin/ld.exe", 13101482, "680e21e0d10c1ac9ab38ec110a919dc673ea2a09"]
+   ["libexec/gcc/m68k-elf/14.2.0/cc1.exe", 23098880, "d76f94daaa620224baecc17fc42dea1c7c641c9b"],
+   ["libexec/gcc/m68k-elf/14.2.0/collect2.exe", 1177088, "6efa986558fa71e4990da4dbf20dc5971229e647"],
+   ["libexec/gcc/m68k-elf/14.2.0/liblto_plugin.dll", 153078, "385150bc941e46fa578485961d14486aeb8bbef0"],
+   ["libexec/gcc/m68k-elf/14.2.0/lto-wrapper.exe", 1756160, "9a1ba93b2f263a77ab2332eca1729fb1456fbfef"],
+   ["libexec/gcc/m68k-elf/14.2.0/lto1.exe", 21848576, "fcb05adb1b30bf0841ee5bec7c276d7c0097e7b6"],
+   ["m68k-elf/bin/as.exe", 1369600, "8cacf8dcd67a5fc1f12d1c9db7433cfcde278181"],
+   ["m68k-elf/bin/ld.exe", 1601536, "8bc2ad95c7240c1dd92f2c540529c8152aac843b"]
   ]},
   "mingw": {"root": "mingw64", "bin": "bin", "files": [
    ["bin/libgcc_s_seh-1.dll", 149364, "2f29593d36697564c2cbc204ec072eb8695d25cb"],

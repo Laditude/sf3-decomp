@@ -43,7 +43,7 @@ SETS = {
 # ---- this PC's folders (the developer's computer). The only place a build names them.
 THIS_PC = {
     'sh2': r'P:\Projects\Modding - SF3 Project\Toolchain\sh-gcc-14.2.0\sh2eb-elf\bin',     # (willll's Saturn-SDK-GCC-SH2 build, unpacked)
-    'm68k': r'P:\sf3-toolchain\m68k-elf-14.2.0\bin',                                        # (tools/drv68k/build_toolchain.sh's PREFIX)
+    'm68k': r'P:\sf3-toolchain\m68k-elf-14.2.0-stripped\bin',                               # (build_toolchain.sh's install, its 13 files stripped: 22 Dec 2026)
     'mingw': r'P:\sf3-toolchain\msys64\mingw64\bin',                                        # (MSYS2's mingw64 runtime)
 }
 FAST_WORK = r'D:\SF3Sync\build_work'      # a build's temporary work folder on the fast disk (recipes.fast_work_root: used when D:\SF3Sync is there)

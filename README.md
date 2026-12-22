@@ -52,7 +52,7 @@ build reads the player's own discs. `.gitignore` keeps disc images, extracted fi
     download (willll's Saturn-SDK-GCC-SH2 build for Windows, unpacked as `sh-gcc-14.2.0`). `SF3_SH2_TOOLCHAIN` names its
     `sh2eb-elf\bin` folder.
   - **m68k GCC 14.2.0 with binutils 2.43 (`m68k-elf`)** compiles the sound driver (SOUND.ENV). It is built from the GNU
-    release archives by `tools/drv68k/build_toolchain.sh` (MSYS2's mingw64 shell). `SF3_M68K_TOOLCHAIN` names its `bin`
+    release archives by `tools/drv68k/build_toolchain.sh` (MSYS2's mingw64 shell), which strips its host programs. `SF3_M68K_TOOLCHAIN` names its `bin`
     folder, and `SF3_MINGW_BIN` the folder of the MinGW-w64 runtime DLLs its programs load.
   - The files a Saturn build uses from each set are listed in `tools/saturn_toolchain.json`; `python -I tools/build_paths.py
     copy DEST` copies them into an install's layout.
