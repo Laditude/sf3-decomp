@@ -819,7 +819,9 @@ static inline __attribute__((always_inline)) s32 su_import_body(u8 *buf)
  * S2 20-39, and 0-19 with flag 0x160, its S1 import; S3 all) that the source game had in a force comes over, its record
  * and force nibble; the records back into the word's own layout (S1 21, S2 40 at +0x23F8, the first byte first) and
  * X002's export 32 as the original runs it (the flags, the original's ranges, S2's 31 into 7, the heals); a unified
- * file's characters rebuilt after. X002's result */
+ * file's characters rebuilt after. X002's result. A unified file's buffer then holds X033's bytes in its first 17,638
+ * (su_rebuild): S3's X1DREAM reads the file again before it reads the word or carries it a second time (dream_import;
+ * dfx2, 22 Dec 2026) */
 static inline __attribute__((always_inline)) s32 su_carry_body(u8 *buf)
 {
     u8 names[4 * SU_NAME + 4], *f;

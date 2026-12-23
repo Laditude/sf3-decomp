@@ -9166,3 +9166,61 @@ Facts measured for the owner's J1 "C" ("Every new game fills all 60 records from
 - **The 1,024 bytes behind X032's save buffer are the place names.** 0x06096674-0x06096A73 was called unused (SAVE_FORMAT 11.5, 22 Nov): since the unified save's place names (24 Nov 2026) `x032_list` copies each listed file's place name there (`SU_PLACES`, 24 bytes a file, 42 files) and `x032_fm_detail` shows it. A file over 24,344 bytes, read into the buffer while the list is built, would run into them. With such a file (`SU_BIG`) the names, `ORDER`, `DIR` (capped at 20 entries) and `NEW_NAME` go to the chapter sector 0x06097040 (2,048 bytes: written only by `x032_load_menu`'s end and the layer's window palette, both after the list is read), and the buffer may run to `FM_RECS` 0x06096E98: 26,428 bytes.
 - **1ST drops a request of the song playing.** `s1st_sound` (0x060128E8) returns at once when a music id equals slot 0's current one (`SND_CUR(0)`, 0x06023850), so a scene that asks for the song already playing changes nothing; the SEQ group is read only at a request that gets through (`SND_GROUP`, 0x0602831C). The Synchronology's waterfall uses it: during the alternation B10's own song request is turned into B15's 0x19 (`SYNC_SONG`), and the song plays on through the switch. X002's own "keep the music" is flag 0x11A (`x002_main` skips the scene's song request while it is set and clears it).
 - **X007's defeat halves the live gold only.** In X007's `done:` (the leader fallen) the game halves `*(s32 *)(GS + 12)` (an s32 divided by 2: rounded towards 0), the gold of the force being played; with the scenario layer the other force's gold is in its store (BankCampaign) and is not touched. Flag 0x10B (clear here) decides the heal: X002 export 65, the living to their maxima, the dead stay down. Flag 0x119 is the chapter end's heal path, not a defeat.
+
+## X005's new object without gravity on S1 and S2 (code + discs + states, 22 Dec 2026, dfx1; the J1 study's item 3)
+
+- **+93 at an object's creation differs by disc.** X005 export 2 (the object create; S3 0x0603D964, X005 at 0x0603C900) stores
+  3 in +93 (bit 0: the ground's height followed, bit 1: gravity) on S3 (V1.001, 0x0603DB3A) and the PD; the US S1 disc's create
+  (0x0603EB9C, X005 at 0x0603DC00) stores 1 at 0x0603ECF6, S2's (GS-9188, 0x0603D188) 1 at 0x0603D342. In the move (x005.c
+  ~1263-1300) bit 0 adds the ground's height minus +80 to y each frame (so a scene's write to +80 lifts the object by that
+  much, once) and bit 1 pulls an object above its ground down by +76 a frame and bounces it (+72); with bit 1 a drop of more
+  than 16.0 is fallen, without it followed. S1's X1ASPI_H writes +80 = 20.0 for the birdman Zero (actor 0x39) and actor 9:
+  on the S1 disc Zero stays 20.0 up (the j1f state's object: y -20.0, +93 1); on our S1 bank (S3's 3) gravity brought him back
+  to the ground, 19 pixels lower on screen. S1's and S2's scenes set +93 = 3 or OR in 2 where they want gravity (21 writes of
+  3, two of `| 2`), and S2's lifts set 0x15 first. Since dfx1 the create stores 1 in the S1 and S2 banks
+  (`OPT_SCENARIO_BANKS`, BANK_ACTIVE S1 or S2), as those discs do.
+
+## The unified save at the S2 -> S3 carry: the word su_rebuild writes over, and S2's Julian between 31 and 7 (code + states, 22 Dec 2026, dfx1; the J1 study's items 1 and 2)
+
+- **su_rebuild writes over the save buffer.** It loads X033's bytes (from +0x1000, 17,638 bytes, to START_FORCE) at the
+  buffer's start for the class rows. Since 18 Dec 2026 (b75bd1c9, IN5r A) S3's X1DREAM decides Begin's previous adventure
+  by the carried record's scenario digit, read from the buffer's word after X032's mode 9 (dream_import 0): after a unified
+  file's carry it read X033's 0x00090009 (digit 0) and the room asked its question again, for every unified COMPLETE file
+  (Beetle: a game-made unified S2 COMPLETE file on the lead_int image, X032's FM_ACT 1, the carry's GS +0x102 2, then the
+  word 0x00090009 and 0x96D again: D4). The same for a unified S1 COMPLETE file (D5), whose route, dream_import 2 (the
+  record's second carry, into S2's room), also carries the buffer again. dfx1 had su_carry put an S2 file's word back
+  (16 bytes of X039); dfx2 replaces that (X039 as on main). With the unified save dream_import 0 takes the scenario from
+  the game state's +0x102, which X002's carry copies from the record (+12 + 0x102) and su_rebuild leaves alone; S3's own
+  room passes the same byte to its carry walk f_06060584. On the S1 route it reads a unified file again before the
+  second carry (dream_reread: X032 export 20, x032_load, by the device it keeps in the system bytes +12; an original
+  file's is 99, and X002's carry only reads such a buffer), which then goes through su_carry as X032's mode 9 does.
+  A Scenario 2 record's buffer stays as R8 left it (X033's bytes). Room: in the all-in-one's packed build (hybrid.py
+  --pack-keep) dream_import must fit its own slot, 532 bytes: a HELPER kept original fails the build ("a HELPER
+  function and its host must both be compiled from C"), and the read again inline made it 564. So dream_reread is a
+  HELPER at 0x0605E3B0 in the dead tail of sc_dream_0605E2B8's slot (32 of 40 bytes; that function's C is 248 of 288,
+  no option code), and dream_import is 520 (the gold's four bytes shifted unsigned, shlr8, no libgcc call). The
+  relink: 49 functions in 14,796 of 15,004 bytes.
+  Beetle (dfx2, 22 Dec 2026; one_room_play begin1 / begin2 through WorkingFiles\decomp\dfx2\dfx2_play.py and dfx1_play.py):
+  a unified S1 COMPLETE file made from the owner's SFORCE31_26 (Battle 22 to End, scene 34.1) continued on the image, a
+  SYNTHETIC warp to S1's X1DREAM row 4 entry 3 for its COMPLETE save (the owner's COMPLETE SFORCE31_01 continued only says
+  the scenario is finished). On the dfx1 + wfw1 image (c78a9e48): 0x96D 51 times in 15,563 frames, S2's lines never, the
+  room never left (D5). On main 304877f2 + wfw1 d8bee1b7 + dfx2 45d8c190: 0x96D once, S2's nine lines 0x9F5-0x9FD, S2's
+  first scene 46.1, word 0xF321, gold 500; the same file through R8's own S2 route (s2imp) gives the same game state,
+  flags, depot and gold (one_room_play cmpimp; the new game's own records 24 and up differ in +0x11-0x16 / +0x83-0x87 on
+  the dfx1 + wfw1 image too). The owner's original S1 and S2 COMPLETE files at Begin: byte for byte as on the dfx1 + wfw1
+  image. dfx1's unified S2 COMPLETE file run (c2c): 0x96D once, 0x9AA-0x9B2, S3's 43.4, record 7 Julian class 0x20 level
+  8, 31 Gracia class 0x34 level 5, as with dfx1's fix. X039 is main's again: on the dfx2 image 1,882 bytes free in all
+  (1,604 the reserved end, 278 in parts; dfx1's 1,850 and 246), room for R10's Julian fix to use.
+- **S2's Julian is 31 in an S2 file, 7 in the unified game (open: no room in X039).** The S2 disc keeps S2's Julian at 31
+  and S1's (imported, unused) at 7; X002's F320 carry makes S3's 7 the file's 31. The S2 bank's scenes name him 7
+  (tools/port/charmap.py) and its new game keeps him at 7, so a unified S2 file from a new game has Julian at 7 and S3's
+  Gracia's record at 31: su_carry gives X002 the records as they are, and S3's 7 becomes Gracia's record (Julian's
+  friendships lost; the heal and flag 0xE07 go to her record). And su_widen leaves an original S2 file's Julian at 31 on
+  Continue, where the S2 bank's scenes, joins and battles use the S1 Julian's copy at 7. The fixes (su_widen moves 31 to
+  7: record, force nibble, friendships, 31 the game's; su_carry puts a unified S2 file's 7 back at 31 before X002, not
+  for a file whose 31 has Julian's class 0x20 or 0x48, which an earlier build saved from a continued original) work in
+  sh2emu (emu/save_unified_test.py, branch dfx1_full, dfx1_min) and fit S1's and S2's X039 (3,800 bytes free), but not
+  the all-in-one's with wfw1 (R9's plan, the developer options or not): X039's functions need 30-126 bytes more than its
+  free parts hold, by where the code goes (the linker relaxation's sizes move with the layout); the carry's fix alone is
+  2 bytes short or 6 over by the sum and the packer places it in neither layout; F320's own test for it (24 bytes in
+  X002) leaves X002 116 bytes short. Waits for the room step (R10: X039's rarely used save code out). (20:25)
