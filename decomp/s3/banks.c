@@ -42,6 +42,7 @@
 #define x002_members        CALLF(0x0602A0F0, s32, (s32, s16 *))   /* export 20 */
 #define x002_record         CALLF(0x0602A084, u8 *, (s32))         /* export 11 */
 #define x002_force_join     CALLF(0x0602A114, s32, (s32))          /* export 23 */
+#define x002_portrait       CALLF(0x0602A324, s32, (s32))          /* export 67: an actor's portrait id */
 #define x002_count          CALLF(0x0602C140, s32, (u8 *, s32))    /* an item's count in a counts table */
 #define x002_count_set      CALLF(0x0602C1A0, s32, (u8 *, s32, s32))  /* set, clamped to 9 or 99 (-1 then) */
 #define x003_msg_window     CALLF(0x060368A8, s32, (s32, s32, s32, s32))   /* export 14 */
@@ -366,21 +367,40 @@ const u8 *bank_npc_faces(void)
     return bank_block ? at(bank_block->npc_faces_at) : 0;
 }
 
-/* a face S3's tables name (the leader's portrait by force, X002 export 67) as the active bank numbers it */
+/* the active bank's {u16 key, u16 value} pairs at the bank file offset in its block's word at FIELD (0xFFFF ends them): KEY's
+ * value, else NONE. (22 Dec 2026, ptf1) bank_leader_face's and bank_actor_face's search, once: the room for the adviser's rule
+ * below in the all-in-one's layer (48 bytes spare with the owner's plan); the two answer as before */
+static __attribute__((noinline)) s32 bank_pair(u32 field, u32 key, s32 none)
+{
+    const u16 *p = bank_block ? (const u16 *)at(*(const u32 *)((const u8 *)bank_block + field)) : 0;
+    for (; p && p[0] != 0xFFFF; p += 2)
+        if (p[0] == key) return p[1];
+    return none;
+}
+
+/* a face S3's tables name (the leader's portrait by force, X002 export 67) as the active bank numbers it.
+ * (22 Dec 2026, ptf1: the owner saw Palsis's portrait for Benetram's lines in S1's battle 15) S3's X002 gives group 1's adviser
+ * (actor 60) face 0xF6 whatever the battle; S1's own X002 (its export at 0x06029BA0) goes by the battle id (game state +0x18):
+ * 23-90 Palsis (S1's face 0xBA, the file of S3's 0xF6), 1 and 16-22 Dantares (it goes on as actor 1: character 1's portrait),
+ * every other id Benetram (S1's face 120, the file of S3's 0xB4: 2-15, above 90 for S1's 0x79-0x7B, 0 in the field). So in S1's
+ * bank 0xF6 is mapped by that rule; the S1 bank's pairs then number 0xB4 and 0xF6 as S1 does (120 and 186). Here and not in X002,
+ * whose region has no room for it in the all-in-one (ptf1's fit check: x002_portrait 48 bytes longer was not relinked). The S2
+ * and PD banks keep S3's face: their own X002 give their group the same file (S2 0x0602B614: face 0xB4 = S3's 0xF0; the PD's
+ * is S3's) */
 u32 bank_leader_face(u32 s3_face)
 {
-    const u16 *p = bank_block ? (const u16 *)at(bank_block->leader_faces_at) : 0;
-    for (; p && p[0] != 0xFFFF; p += 2)
-        if (p[0] == s3_face) return p[1];
-    return s3_face;
+    s32 b;
+    if (s3_face == 0xF6 && bank_block && bank_block->source == BANK_S1) {
+        b = MEMS16((u32)GS + 0x18);
+        if ((u32)(b - 16) > 74 && b != 1) s3_face = 0xB4;      /* not 1 or 16-90: Benetram */
+        else if (b < 23) return x002_portrait(1);           /* 1, 16-22: character 1's own (S1's code goes on with id 1) */
+    }
+    return bank_pair(__builtin_offsetof(BankFile, leader_faces_at), s3_face, s3_face);
 }
 
 s32 bank_actor_face(u32 actor)
 {
-    const u16 *p = bank_block ? (const u16 *)at(bank_block->actor_faces_at) : 0;
-    for (; p && p[0] != 0xFFFF; p += 2)
-        if (p[0] == actor) return p[1];
-    return -1;
+    return bank_pair(__builtin_offsetof(BankFile, actor_faces_at), actor, -1);
 }
 
 /* ---- file ids ----------------------------------------------------------------------------------------------- */
