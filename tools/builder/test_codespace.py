@@ -273,4 +273,30 @@ if 'bestiary-trackers' in cat.items and 'hq-bestiary' in cat.items:
     assert 'hq-bestiary' in req, req
     assert catalog.unmet_optional(cat, ['bestiary-trackers'], ['bestiary-trackers']) == {'bestiary-trackers': req}
     assert catalog.unmet_optional(cat, ['bestiary-trackers'] + req, ['bestiary-trackers']) == {}
+
+# (r1st, 23 Dec 2026) the snow ground (SNOW_GROUND, the define banks_build.py adds in the all-in-one with Changing Weather or Select
+# Weather): in the all-in-one's layouts it comes in with either switch, never in the Standalones'; 1ST's hole is the spell slots' RAM
+# and the table right below it as one reservation, the table alone when Spell Slots' RAM is on the cartridge or off
+assert 'SNOW_GROUND' in codespace.build_switches(['CHANGING_WEATHER'], {'target': 'ALL'})
+assert 'SNOW_GROUND' in codespace.build_switches(['SELECT_WEATHER=2'], {'target': 'ALL_nosync'})
+assert 'SNOW_GROUND' not in codespace.build_switches(['CHANGING_WEATHER'], {'target': 'S1'})
+assert 'SNOW_GROUND' not in codespace.build_switches([], {'target': 'ALL'})
+lay1 = {'layout': {'ss_ext': {'at': 0x06020B04, 'bytes': 360, 'on': 'SPELL_SLOTS', 'unless': ['CART_CODE']},
+                   'snow_tab': {'at': 0x0602076C, 'bytes': 920, 'on': 'SNOW_GROUND'}}}
+assert codespace.relinked_hole('1ST', lay1, ['SNOW_GROUND', 'SPELL_SLOTS']) == (0x0602076C, 1280, 0)
+assert codespace.relinked_hole('1ST', lay1, ['CART_CODE', 'SNOW_GROUND', 'SPELL_SLOTS']) == (0x0602076C, 920, 0)
+assert codespace.relinked_hole('1ST', lay1, ['SPELL_SLOTS']) == (0x06020B04, 360, 0)
+assert codespace.relinked_hole('1ST', lay1, ['CHANGING_WEATHER']) is None
+# X002's own relaxation shares (its real relinks lose 2 to 7 % of the measured relaxation); the others RELAX_LOSS and RELAX_KEEP
+assert codespace.relax_share('X002') == (0.1, 0.05) and codespace.relax_share('1ST') == (codespace.RELAX_LOSS, codespace.RELAX_KEEP)
+assert codespace.relax_margin({'relax': 344}, 'X002') == 17 and codespace.relax_margin({'relax': 608}, '1ST') == 60
+# a scene file of a disc the Definitive relinks whose packed build refuses (a function with switch code finds no place) fits as the
+# relink builds it; the PD's scene files are not relinked
+_su = codespace.scene_unit
+codespace.scene_unit = lambda u, rec, sw: {'unit': u, 'fits': False, 'stuck': [0x0605E1A4], 'errors': [], 'spare': 572, 'free': 568,
+                                           'need': 40, 'fill': 1.0001, 'taken': 44}
+r = codespace.relinked_scene('S1/X1T', {}, ['FIX'])
+assert r['fits'] is True and r['relinked'] == [0x0605E1A4] and r['taken'] == 4 and r['layout'] == 'relinked' and not r['stuck'], r
+assert codespace.relinked_scene('PD/X1T', {}, ['FIX'])['fits'] is False
+codespace.scene_unit = _su
 print('OK')

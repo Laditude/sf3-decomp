@@ -296,9 +296,10 @@ def relinked_layout(rd, target=None):
     """TARGET's measured layout in the file RD ({switches, added, dropped, units, made}): ALL's when TARGET is None or not
     measured; a format 1 file's one layout"""
     ts = (rd or {}).get('targets')
-    if ts is None: return rd if (rd or {}).get('units') else {}
-    lay = ts.get(target) or ts.get('ALL') or {}
-    return dict(lay, made=lay.get('made') or rd.get('made'))
+    if ts is None: return dict(rd, target='ALL') if (rd or {}).get('units') else {}
+    name = target if ts.get(target) else 'ALL'              # (r1st: the layout's own name, for BUILT_ON)
+    lay = ts.get(name) or {}
+    return dict(lay, made=lay.get('made') or rd.get('made'), target=name)
 
 
 def c_bytes(rec, keys):
@@ -309,13 +310,25 @@ def c_bytes(rec, keys):
     return sum(size.values()), errors
 
 
+# (r1st, 23 Dec 2026) the defines the build sets itself from the plan (tools/decomp/codespace.py BUILT, measured as switch keys of
+# their own): SNOW_GROUND, which banks_build.py set_opt_flags sets in the all-in-one (the layouts ALL and ALL_nosync) with Changing
+# Weather or Select Weather on. It was in no estimate: 1ST's snow ground load (464 bytes, 508 with the read cache), X002's 12 and
+# 1ST's 920-byte snow table (relinked_hole) were room, and the owner's plan + Changing Weather + the read cache was judged "fits, free
+# 1,442" in 1ST, which the build refused 188 bytes short (lint13b_us, 23 Dec 2026)
+BUILT_ON = {'SNOW_GROUND': {'with': ('CHANGING_WEATHER', 'SELECT_WEATHER'), 'targets': ('ALL', 'ALL_nosync')}}
+
+
 def build_switches(switches, lay):
     """the switches a relinked build of the layout LAY compiles with for a plan's SWITCHES: the plan's, less those the
     build leaves out (`dropped`), with those it adds (`added`: the Campaign select, the Synchronology's split battles, the
-    films' pick; codespace.py --relinked records them against the template's plan) and SCENARIO_BANKS"""
+    films' pick; codespace.py --relinked records them against the template's plan), SCENARIO_BANKS and (r1st) the BUILT_ON
+    defines its plan brings in its layout"""
     drop = set(lay.get('dropped') or ())
-    return sorted({k for k in norm_keys(switches, set(lay.get('switches') or ())) if k.split('=')[0] not in drop}
-                  | set(lay.get('added') or ()) | {BANKS_SWITCH})
+    out = ({k for k in norm_keys(switches, set(lay.get('switches') or ())) if k.split('=')[0] not in drop}
+           | set(lay.get('added') or ()) | {BANKS_SWITCH})
+    names = {k.split('=')[0] for k in out}
+    out |= {b for b, r in BUILT_ON.items() if (lay.get('target') or 'ALL') in r['targets'] and names & set(r['with'])}
+    return sorted(out)
 
 
 # (xsfit3, 18 Dec 2026) the items' text hole a choice's layout keeps in X003: the measured one or the longest text a source disc
@@ -333,10 +346,18 @@ def relinked_hole(unit, rr, keys, longest=False):
     text (the measured one; LONGEST: at least ITEM_TEXT_LONGEST, as a choice's layout is judged); 1ST's spell slots' RAM
     (banks_build.spell_slots_ext: SPELL_SLOTS on without the cartridge code block, the measurement's `ss_ext`); None"""
     lay = rr.get('layout') or {}
-    ss = lay.get('ss_ext')
-    if ss is not None:
+    ss, sn = lay.get('ss_ext'), lay.get('snow_tab')
+    if ss is not None or sn is not None:
+        # (r1st, 23 Dec 2026) and the snow ground's table (banks_build.first_hole: right below the spell slots' RAM, one
+        # reservation with it when both are there), kept with SNOW_GROUND (BUILT_ON), unless a switch its record names moves it
+        # out of 1ST (`unless`, as the spell slots' record has)
         names = {k.split('=')[0] for k in keys}
-        return (ss['at'], ss['bytes'], 0) if ss['on'] in names and not names & set(ss['unless']) else None
+        a = (ss['at'], ss['bytes']) if ss is not None and ss['on'] in names and not names & set(ss['unless']) else None
+        b = (sn['at'], sn['bytes']) if sn is not None and sn['on'] in names and not names & set(sn.get('unless') or ()) else None
+        if a and b:
+            lo, hi = min(a[0], b[0]), max(a[0] + a[1], b[0] + b[1])
+            return (lo, hi - lo, 0)
+        return (a or b) + (0,) if a or b else None
     if not lay.get('hole'): return None
     h = tuple(lay['hole'])
     if longest and unit == 'X003' and len(h) == 2: h = (h[0], max(h[1], ITEM_TEXT_LONGEST))
@@ -365,6 +386,10 @@ def relinked_result(unit, rr, rec, switches, lay=None):
     same = meas - set(rr['keys'])                  # (xsfit2) on in both, and no sizes in the layout's measurement either
     unknown = sorted((set(unknown) - same) | set(keys_for(rec, sorted(meas - set(switches)), t)[1]))
     base_keys = keys_for(rec, build_switches([], lay))[0]
+    # (r1st) a 1ST layout measured before the snow table was recorded keeps none for it: can't judge with the snow ground on
+    if unit == '1ST' and BUILT_ON and 'SNOW_GROUND' in {k.split('=')[0] for k in switches} and (rr.get('layout') or {}) \
+            and 'snow_tab' not in rr['layout']:
+        unknown = sorted(set(unknown) | {'SNOW_GROUND'})
     now, errors = c_bytes(rec, keys)
     base, _ = c_bytes(rec, base_keys)
     hole, hole0 = relinked_hole(unit, rr, switches, True), relinked_hole(unit, rr, lay.get('switches') or rr['keys'])   # (xsfit3: the longest text)
@@ -383,7 +408,7 @@ def relinked_result(unit, rr, rec, switches, lay=None):
     changed = set(keys) != set(rr['keys']) or hole != hole0
     relax = rr.get('relax')
     if relax is None: relax = max(0, rr['c'] - rr['used'])
-    loss = int(RELAX_LOSS * relax) if changed and free < relax else 0
+    loss = int(relax_share(unit)[0] * relax) if changed and free < relax else 0
     free -= loss
     fits_ = free >= 0 and not errors
     short = max(0, -free)
@@ -394,7 +419,7 @@ def relinked_result(unit, rr, rec, switches, lay=None):
             fits_, short = False, placed_['short']
     fill = taken / spare if spare > 0 else (0 if not taken else 2)
     if not fits_: fill = max(fill, 1.0001)
-    margin = relax_margin(rr)
+    margin = relax_margin(rr, unit)
     # (x13r, 4 Dec 2026) TIGHT: the estimate fits, but only on the relaxation (bsr for jsr) the measured layout got. A choice
     # that changes the module's code from the measured set gets a layout of its own; when its code doesn't fit the room
     # unrelaxed, the relink lays out sizes from a scratch link and other orders, and keeps less of the relaxation (X013,
@@ -412,15 +437,29 @@ def relinked_result(unit, rr, rec, switches, lay=None):
 
 RELAX_LOSS = 0.3        # (cs7) the share of the measured relaxation a choice whose code doesn't fit unrelaxed loses
 RELAX_KEEP = 0.1        # (x13r; cs7 0.5 -> 0.1 with the loss counted) what is left under this share of the relaxation is tight
+# (r1st, 23 Dec 2026) the shares of a module whose real relinks lose far less than RELAX_LOSS: (the loss, the tight margin).
+# X002 (11,748 bytes of room: most of its calls stay within a bsr's 4 KB whatever the layout) lost 8 of its 344 bytes of
+# relaxation in lint13_fitd (the owner's plan + Retail debug mode, ALL with the Synchronology: 56 free, estimated 64 before the
+# loss) and about 24 in lint13b_us (+ Changing Weather and the read cache: 24 free, estimated 48 with the snow ground's 12):
+# 2 to 7 %. At RELAX_LOSS (103 bytes) every choice of the owner's plan was judged 39 to 43 bytes over in ALL (PC Native's acc9c
+# plan check on a9a58f42, est_cw.py on R9's measure), all of which built. 0.1 keeps 34 bytes for the loss (the most seen 24),
+# 0.05 (17 bytes) the margin under which it is tight
+RELAX_SHARE = {'X002': (0.1, 0.05)}
 
 
-def relax_margin(rr):
-    """the bytes a relinked module's estimate keeps free before it calls a choice tight (relinked_result): RELAX_KEEP of the
-    relaxation the measured layout got. The measurement records it ('relax': unrelaxed minus relaxed code, from the relink's
-    manifest, codespace.py --relinked); an older record has the packed C bytes less the bytes the relink used"""
+def relax_share(unit):
+    """(the loss share, the tight share) of UNIT's measured relaxation (RELAX_SHARE, else RELAX_LOSS and RELAX_KEEP)"""
+    return RELAX_SHARE.get(unit, (RELAX_LOSS, RELAX_KEEP))
+
+
+def relax_margin(rr, unit=None):
+    """the bytes a relinked module's estimate keeps free before it calls a choice tight (relinked_result): RELAX_KEEP (or
+    the unit's RELAX_SHARE) of the relaxation the measured layout got. The measurement records it ('relax': unrelaxed minus
+    relaxed code, from the relink's manifest, codespace.py --relinked); an older record has the packed C bytes less the bytes
+    the relink used"""
     relax = rr.get('relax')
     if relax is None: relax = max(0, rr['c'] - rr['used'])
-    return int(relax * RELAX_KEEP)
+    return int(relax * relax_share(unit)[1])
 
 
 # ---- (cs7, 15 Dec 2026) the relinked layout placed: relink_modules.py's layout functions run on a choice's sizes
@@ -497,7 +536,9 @@ def placed(unit, rr, rec, keys, made=None, hole=None, extra=0):
     align = {o: al for o, al in lay.get('align') or ()}
     x = _Module(lay['base'], lay['size'], {a: a + slot[a] for a in sizes}, rec.get('keep_r0') or ())
     secs = {f'.orig.0x{a:08X}': (max(0, sz), align.get(a, 4)) for a, sz in sizes.items()}
-    pins = (set(lay.get('pinned') or ()) | {p for p, k in lay.get('jumps') or ()}) & set(sizes)
+    # (r1st) and the HELPERs other C names by address (the measurement's addr_pins): the relink pins each one it compiles, a
+    # jump where its C is longer than its host's tail (1ST's s1st_snow_load)
+    pins = (set(lay.get('pinned') or ()) | {p for p, k in lay.get('jumps') or ()} | set(lay.get('addr_pins') or ())) & set(sizes)
     islands = [(s, e, 'kept') for s, e in lay.get('islands') or ()]
     if hole: islands.append((hole[0], hole[0] + hole[1], 'hole (reserved, zeros)' if len(hole) > 2 else 'hole (filled by the banks step)'))
     islands.sort()
@@ -582,8 +623,30 @@ def relinked_unit(u, switches, d, lay):
     if u in lay.get('units', {}) and 'error' not in rec: return relinked_result(u, lay['units'][u], rec, switches, lay)
     if u == '1ST': return unit_result(u, rec, sorted(set(switches) | {BANKS_SWITCH}))
     if rec.get('kind') == 'effect': return unit_result(u, rec, list(switches))
-    if rec.get('kind') == 'scene': return scene_unit(u, rec, switches)       # (packed, then relinked where relink.py can)
+    if rec.get('kind') == 'scene': return relinked_scene(u, rec, switches)
     return None
+
+
+# (r1st, 23 Dec 2026) the scene files of the discs whose every scene file is in C: a Definitive build relinks each of them
+# (banks_build's scenario layer and S3's step, relink.py --all; lint13b_img, the owner's plan with the read cache: "S1: 159
+# fully-C files, 159 relinked", S2 196 of 196, S3 169 of 169; the PD's are not relinked) and takes a file whose packed build
+# refused (a function carrying switch code found no place: hybrid.py --pack-keep) as the relink made it ("X1BTL115.BIN,
+# X1BTL124.BIN, X1OPMOV.BIN: not packable with the switches (relink builds them)"). Judged packed, such a file was over: PC
+# Native's plan check on a9a58f42 (acc9c, a choice that built and booted) named S1 X1OPMOV's 0x0605E1A4 (FIX_TITLE_COLUMN)
+SCENE_RELINK_DISCS = ('S1', 'S2', 'S3')
+
+
+def relinked_scene(u, rec, switches):
+    """a scene file's result in a relinked (Definitive) plan: scene_unit's, except that a packed refusal on a disc the
+    Definitive relinks (SCENE_RELINK_DISCS: the functions that find no place, no build error) fits as the relink builds it
+    (the relink lays the whole file out again and lets it grow past its end: relink.py GROW); `relinked` names those
+    functions"""
+    r = scene_unit(u, rec, switches)
+    if r['fits'] is False and r.get('stuck') and not r.get('errors') and u.split('/')[0] in SCENE_RELINK_DISCS:
+        taken = max(0, r['spare'] - r['free'])
+        r = dict(r, fits=True, layout='relinked', relinked=r['stuck'], stuck=[], need=0, taken=taken,
+                 fill=taken / r['spare'] if r['spare'] else (0 if not taken else 1))
+    return r
 
 
 def fits(unit, switches, d=None, layout=None, strict=False, target=None):

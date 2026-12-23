@@ -145,12 +145,40 @@ def keys_of(name, vals):
     return [f'{name}={n}' for n in vals[name]] if name in vals else [name]
 
 
+# (r1st, 23 Dec 2026) BUILT: the defines a build sets itself, not options.h switches a plan names, measured as switch keys of their
+# own in the module units whose C tests their marker on an #if or #elif line. Alone they change nothing; the code is measured as
+# the pair with each switch they ride (`with`, cond_pairs) and the groups with each switch their code tests inside the marker's
+# block (nest_groups). The builder adds the key where the build sets the define (tools/builder/codespace.py BUILT_ON).
+# SNOW_GROUND: banks_build.py set_opt_flags sets -DSNOW_GROUND=1 in the all-in-one with Changing Weather or Select Weather
+# (snow_ground.h SNOW_ON_GROUND = OPT_CHANGING_WEATHER && SNOW_GROUND). The measure never set it, so codespace.json had none of the
+# snow ground's code (1ST's s1st_snow_load 0x060181C0: 464 bytes of C, 508 with RAMCART_CACHE; X002 12): with the snow table's
+# reservation (920 bytes, not in the estimate either) the builder said 1ST "fits, free 1,442" for the owner's plan + Changing
+# Weather + the read cache, which the build refused 188 bytes short (lint13b_us, 23 Dec 2026)
+BUILT = {'SNOW_GROUND': {'define': '-DSNOW_GROUND=1', 'marker': 'SNOW_ON_GROUND', 'with': ['CHANGING_WEATHER', 'SELECT_WEATHER']}}
+_BUILT_TESTS = {}                                 # path -> ((mtime, size), [BUILT names its #if lines test])
+
+
+def built_tests(unit, kind):
+    """(r1st) the BUILT names a module unit's own C tests (its marker on an #if or #elif line); [] for the other kinds"""
+    if kind != 'module': return []
+    p = c_path(unit)
+    try: st = os.stat(p); sig = (st.st_mtime_ns, st.st_size)
+    except OSError: return []
+    got = _BUILT_TESTS.get(p)
+    if not got or got[0] != sig:
+        t = open(p, encoding='utf-8', errors='replace').read()
+        got = _BUILT_TESTS[p] = (sig, sorted(n for n, b in BUILT.items()
+                                             if re.search(r'^[ \t]*#[ \t]*(?:if|elif)\b[^\n]*\b%s\b' % b['marker'], t, re.M)))
+    return list(got[1])
+
+
 def unit_switches(idx, unit, kind):
-    """the switches whose C the unit's C tests"""
+    """the switches whose C the unit's C tests (r1st: and the BUILT defines it tests, built_tests)"""
     if kind == 'scene':
         disc, name = unit.split('/')
         return sorted(o for o, r in idx.items() if name in (r.get('scenes') or {}).get(disc, []))
-    return sorted(o for o, r in idx.items() if unit in (r['modules'] if kind == 'module' else r['effects']))
+    return sorted(set(o for o, r in idx.items() if unit in (r['modules'] if kind == 'module' else r['effects']))
+                  | set(built_tests(unit, kind)))
 
 
 _DIGESTS = {}                                     # path -> ((mtime, size), digest): each file read once per check
@@ -238,7 +266,7 @@ def parse_report(text):
 
 
 def flags(keys):
-    f = ' '.join(f'-DOPT_{k}' if '=' in k else f'-DOPT_{k}=1' for k in sorted(keys))
+    f = ' '.join(BUILT[k]['define'] if k in BUILT else f'-DOPT_{k}' if '=' in k else f'-DOPT_{k}=1' for k in sorted(keys))
     # CAMPAIGN_SELECT's room opens the list only with CAMPSEL_FILE set (the builder gives the disc file's id, a number of this size:
     # 28 Nov 2026 O176, a measurement with it 0 left that code out, 100 bytes short)
     if 'CAMPAIGN_SELECT' in keys: f += ' -DCAMPSEL_FILE=1190'
@@ -289,9 +317,12 @@ def build(unit, kind, keys, work):
         base = build_modules.MODULES[unit][0]
         out = os.path.join(work, unit + '.BIN')
         rep = out + '.txt'
+        opts = sorted(k for k in keys if k not in BUILT)
         cmd = [sys.executable, '-I', HYBRID, os.path.join(build_modules.originals(), unit + '.BIN'), f'{base:08X}', c_path(unit),
-               out, '--report', rep, '--pack', '--pack-keep'] + (['--opt', ','.join(sorted(keys))] if keys else [])
+               out, '--report', rep, '--pack', '--pack-keep'] + (['--opt', ','.join(opts)] if opts else [])
         env['HYBRID_KEEP'] = ','.join(f'{x:08X}' for x in build_modules.KEEP_ORIGINAL.get(unit, []))
+        defs = [BUILT[k]['define'] for k in sorted(keys) if k in BUILT]     # (r1st) a BUILT define: a flag, not an --opt switch
+        if defs: env['HYBRID_EXTRA_CFLAGS'] = ' '.join([env.get('HYBRID_EXTRA_CFLAGS', '')] + defs).strip()
     else:
         rep = os.path.join(work, unit + '.txt')
         cmd = [sys.executable, '-I', EFFECTS, 'build', unit]
@@ -369,6 +400,49 @@ def cond_pairs(text, keys):
         for i, n1 in enumerate(ns):
             for n2 in ns[i + 1:]:
                 out |= {'|'.join(sorted((k1, k2))) for k1 in by[n1] for k2 in by[n2]}
+        for n, b in BUILT.items():                # (r1st) a BUILT define's marker: the define with each switch it rides
+            if n in by and re.search(r'\b%s\b' % b['marker'], m.group(1)):
+                out |= {'|'.join(sorted((k1, k2))) for w in b['with'] if w in by for k1 in by[w] for k2 in by[n]}
+    return sorted(out)
+
+
+IF_OPEN = re.compile(r'^[ \t]*#[ \t]*(if|ifdef|ifndef|elif|else|endif)\b(.*)$')
+
+
+def nest_groups(text, keys):
+    """(r1st, 23 Dec 2026) the groups 'A|B|C' (sorted, as pairs_to_build writes keys) of each BUILT define with a switch it rides
+    (`with`) and each switch the code inside its marker's #if block tests (OPT_X anywhere in it), of the switch keys KEYS. That
+    code exists only with both the define and its switch on, so neither alone nor their pair shows what X changes in it: 1ST's
+    s1st_snow_load (#if SNOW_ON_GROUND) calls the read cache's rc_vdrop under #if OPT_RAMCART_CACHE (44 bytes) and picks the bank
+    with OPT_SCENARIO_BANKS. Built as groups (add_groups), not counted as the catalog's requires"""
+    by = {}
+    for k in keys: by.setdefault(k.split('=')[0], []).append(k)
+    out = set()
+    for n, b in BUILT.items():
+        if n not in by: continue
+        withs = [w for w in b['with'] if w in by]
+        if not withs: continue
+        inner, stack = set(), []                 # stack: per open #if, whether it is (or sits inside) the marker's block
+        for ln in re.sub(r'\\\r?\n', ' ', text).splitlines():
+            m = IF_OPEN.match(ln)
+            if m:
+                d, cond = m.group(1), m.group(2)
+                if d in ('if', 'ifdef', 'ifndef'):
+                    stack.append(bool(stack and stack[-1]) or bool(re.search(r'\b%s\b' % b['marker'], cond)))
+                elif d == 'elif' and stack:
+                    stack[-1] = bool(len(stack) > 1 and stack[-2]) or bool(re.search(r'\b%s\b' % b['marker'], cond))
+                elif d == 'else' and stack:
+                    stack[-1] = bool(len(stack) > 1 and stack[-2])   # (the #else of `#if MARKER`: the code without it)
+                elif d == 'endif' and stack:
+                    stack.pop()
+                if d in ('if', 'elif') and stack and stack[-1]: inner |= set(re.findall(r'\bOPT_(\w+)', cond))
+                continue
+            if stack and stack[-1]: inner |= set(re.findall(r'\bOPT_(\w+)', ln))
+        inner &= set(by)
+        inner -= {n, *b['with']}
+        for w in withs:
+            for x in sorted(inner):
+                out |= {'|'.join(sorted((kw, kx, k))) for kw in by[w] for kx in by[x] for k in by[n]}
     return sorted(out)
 
 
@@ -396,10 +470,11 @@ def add_groups(rec, want, runs, est):
     """(cs10) the requires groups WANT (requires_groups) into the record from their builds RUNS {key: build()}: one of two
     switches is a pair (`pairs`; one that changes the same function is there already, from pairs_to_build), one of three or
     more a group (`groups`), the smaller first (pair_record: each against the pairs and the smaller groups in it); `requires`
-    the keys, which check() compares with the catalog's"""
+    the keys, which check() compares with the catalog's. (r1st) The record's `nest_groups` (nest_groups()) are built and kept
+    as groups too, and are not in `requires`"""
     rec.pop('groups', None); rec.pop('requires', None)
     pairs, groups = rec.setdefault('pairs', {}), {}
-    for g in sorted(want, key=lambda g: (g.count('|'), g)):
+    for g in sorted(set(want) | set(rec.get('nest_groups') or ()), key=lambda g: (g.count('|'), g)):
         if g.count('|') == 1 and g in pairs: continue
         if g not in runs: continue
         if g.count('|') == 1: pairs[g] = pair_record(rec, g, runs[g], est)
@@ -453,6 +528,8 @@ def record(unit, kind, keys, runs):
         else: rec['switches'][k]['error'] = r['error']        # refused alone: the sizes it packed (HYBRID_REFUSAL_REPORT)
     cp = cond_pairs(allmarks, [k for k in keys if 'funcs' in rec['switches'][k]])     # (xsfit2) pairs_to_build builds them
     if cp: rec['cond_pairs'] = cp
+    ng = nest_groups(allmarks, [k for k in keys if 'funcs' in rec['switches'][k]])    # (r1st) built as groups (main)
+    if ng: rec['nest_groups'] = ng
     return rec
 
 
@@ -479,7 +556,9 @@ def index_stamp(vals=None):
     catalog's settings). The same hash in a tree (a checkout or an export, no git needed) means the same units testing the same
     switches as when the file was saved, so out_of_date() can take them from the file's stamp instead of reading the C"""
     vals = valued() if vals is None else vals
-    return _sha(index_files(), 'index\n' + json.dumps(vals, sort_keys=True))
+    # (r1st, 23 Dec 2026) and BUILT: a stamp from before it doesn't list SNOW_GROUND among the switches 1ST, X002 and X013 test, so
+    # those units are out of date (the builder can't judge them with the snow ground on) until measured again
+    return _sha(index_files(), 'index\n' + json.dumps(vals, sort_keys=True) + ('\n' + json.dumps(BUILT, sort_keys=True) if BUILT else ''))
 
 
 def tests(idx, us=None, vals=None):
@@ -635,7 +714,7 @@ def flag_keys(flags, vals=None):
     """(cs7) the switch keys a build's compiler flags turn on, in this file's form: -DOPT_NAME=1 -> NAME, NAME=N for a valued
     switch or another value (a Config start value: CFG_START_WIN_COLOUR_S1=18); =0 is off"""
     vals = valued() if vals is None else vals
-    out = set()
+    out = {n for n, b in BUILT.items() if b['define'] in flags}      # (r1st) a BUILT define the build set: its key
     for f in flags:
         m = re.match(r'-DOPT_(\w+)(?:=(\S+))?$', f)
         if not m or (m.group(2) or '1') == '0': continue
@@ -705,14 +784,47 @@ def measure_relinked(folder, switches, data, plan=None):
                 n = re.search(r'#define\s+SS_EXT_BYTES\s+(\d+)', h)
                 out[u]['layout']['ss_ext'] = {'at': int(at.group(1), 16), 'bytes': int(n.group(1)), 'on': 'SPELL_SLOTS',
                                               'unless': ['CART_CODE', 'CART_CODE_TEST', 'EXTENDED_SPELLS', 'SKILL_TREE', 'EXTENDED_CHARS', 'EXTENDED_ITEMS']}
+                # (r1st, 23 Dec 2026) and the snow ground's table (banks_build.first_hole: snow_tab, right below the spell slots'
+                # RAM, one reservation with it when both are there), kept with SNOW_GROUND (the all-in-one with Changing Weather):
+                # the estimate had only the spell slots', so 1ST's 920 bytes of it were room for code
+                h = open(os.path.join(INCLUDE, 'snow_ground.h'), encoding='utf-8').read()
+                v = {k: re.search(r'#define\s+%s\s+(0x[0-9A-Fa-f]+|\d+)' % k, h) for k in ('SNOW_TAB_END', 'SNOW_TAB_N', 'SNOW_TAB_HEAD', 'SNOW_TAB_ENTRY')}
+                if not all(v.values()): sys.exit('snow_ground.h: SNOW_TAB_END / SNOW_TAB_N / SNOW_TAB_HEAD / SNOW_TAB_ENTRY not found')
+                end, n, head, ent = (int(x.group(1), 0) for x in v.values())
+                out[u]['layout']['snow_tab'] = {'at': end - head - ent * n, 'bytes': head + ent * n, 'on': 'SNOW_GROUND'}
+            # (r1st) the module's HELPERs that other C names by address (relink_modules.helper_pins): the relink pins each one the
+            # build compiles, so one too long for its host's tail becomes a jump there (1ST's s1st_snow_load 0x060181C0, named by
+            # X002 and the battle preparation). Listed whether this layout compiled them or not: a choice's estimate pins them too
+            ap = addr_helpers(u, rec.get('helpers') or ())
+            if ap: out[u]['layout']['addr_pins'] = ap
     rec = {'made': datetime.datetime.now().isoformat(timespec='seconds'), 'codespace_made': data.get('made'),
            'switches': keys_all, 'units': out}
     if plan is not None:                          # (a plan's NAME=1 of a switch with no values is the build's NAME)
         pk = {k[:-2] if k.endswith('=1') and k.split('=')[0] not in vals else k for k in plan}
         names = {k.split('=')[0] for k in keys_all}
-        rec['added'] = sorted(k for k in keys_all if k not in pk and k != 'SCENARIO_BANKS')
+        rec['added'] = sorted(k for k in keys_all if k not in pk and k != 'SCENARIO_BANKS' and k not in BUILT)   # (r1st: the builder adds BUILT itself)
         rec['dropped'] = sorted({k.split('=')[0] for k in pk if k.split('=')[0] not in names})
     return rec
+
+
+def addr_helpers(unit, helpers):
+    """(r1st, 23 Dec 2026) the HELPERS of the module UNIT that C outside its own sources names by address: the ones the relink
+    pins when it compiles them (relink_modules.helper_pins' rule, from the sources alone)"""
+    import relink_modules
+    hs = set(helpers)
+    if not hs: return []
+    own = set(relink_modules.includes_of(c_path(unit)))
+    span = {m: (b, b + os.path.getsize(os.path.join(build_modules.originals(), m + '.BIN'))) for m, (b, _) in build_modules.MODULES.items()
+            if os.path.isfile(os.path.join(build_modules.originals(), m + '.BIN'))}
+    out = set()
+    for path, owners, nums in relink_modules.c_numbers():
+        if path in own: continue
+        rel = os.path.relpath(path, ROOT).replace('\\', '/')
+        for v in nums & hs:
+            if unit not in owners and any(span[o][0] <= v < span[o][1] for o in owners if o in span): continue
+            if relink_modules.overlay_own(rel, v): continue
+            out.add(v)
+    return sorted(out)
 
 
 def plan_switches(template):
@@ -858,7 +970,7 @@ def main():
         rec = data['units'][u]
         if 'error' in rec: continue
         have = set(pairs_to_build(rec))
-        group_tasks += [(u, us[u], g) for g in groups.get(u, ()) if g not in have]
+        group_tasks += [(u, us[u], g) for g in sorted(set(groups.get(u, ())) | set(rec.get('nest_groups') or ())) if g not in have]
     print(f'{len(pair_tasks)} pair builds, {len(group_tasks)} requires group builds', flush=True)
     pruns = run_builds(pair_tasks + group_tasks, a.jobs)
     for u, kind, keys in jobs:
