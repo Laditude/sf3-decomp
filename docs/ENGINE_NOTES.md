@@ -7832,6 +7832,15 @@ same byte for the scene it leaves to: 0x2B, 0x1F1, 0x1F2, 0x1F4) -> the campaign
   (+0x13) the same: the stats X033's new game rolls at each level-up ("A level": two random 0-127 a gain). The new route reaches
   the new game at another moment (and an S1 record takes it twice: S3's, then S2's), so the random numbers differ: timing, not
   a logic difference.
+  - (23 Dec 2026, rec1: proven random; WorkingFiles\decomp\rec1) The growth draws are `x033_level_up`'s (via
+    `x033_growth` / `x033_growth_promoted`: each of +0x10, +0x12, +0x14, +0x15, +0x16 gains `(d + s1st_random(0x80) +
+    s1st_random(0x80)) / 256`); `s1st_random` (1ST 0x060137BC) calls SGL's `sgl_rand16` (0x0600E820), seed 0x060FFF3C,
+    `s = s * 0x41C64E6D + 0x3039` from 0 at power-on, so a fill's seed is LCG^N(0). The fill's code is the same as R8's
+    (x033.c, x031.c unchanged; X033.BIN differs only by the moved literal BANK_ACTIVE; the S2 fills make 620 growth draws,
+    the S3 fill 8,474 calls, the same call by call). N differs: R8 17,603 / R9 25,208 steps for a unified S1 file. With
+    R8's seed written at R9's fill (SYNTHETIC) all 60 records are R8's byte for byte, in all three pairs (the unified S1
+    file, the original S1 and S2 COMPLETE files). **Correction:** an S1 record runs `x002_new_game` (S3's rows) twice, then
+    `bank_new_game` (S2's rows): three fills after the boot's own, where R8's route has two.
 - **Differences from each own room, kept on purpose** (until 18 Dec 2026; the import part replaced by the check above): S1 and the Synchronology offer no earlier game; S2 offers the S1 import as
   its own room does (`DM_FILES_COUNT(2, 0)`: X032 counts by the scenario digit, so the room writes the S2 version word 0xF321 right
   after `x002_new_game`, whose X033 wrote S3's, and calls `DM_SCENARIO`), then `dream_carry_s2` (S2's `f_0605F84C`: the same walk as
