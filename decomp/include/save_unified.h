@@ -675,6 +675,33 @@ static inline __attribute__((always_inline)) u32 su_item_id(u32 k, s32 s2)
     return k;
 }
 
+/* (dfx1, 22 Dec 2026) su_julian: S2's Julian between 31 (an S2 file's) and 7 (the unified game's, where the S2 bank's
+ * scenes name him: tools/port/charmap.py; X002's F320 does the same into S3). KEEP 0, widening an S2 file: 31's record to
+ * 7, the force nibbles (the high halves of bytes 3 and 15) and the friendships with the others swapped (pair (lo, hi) at
+ * (hi - 1) hi / 2 + lo: 7's from 21, 31's from 465, each a step of 1 up to the character, then of c), 31's then 0.
+ * KEEP ~0, su_carry's for a unified S2 file: 7's record to 31, the nibbles and friendships swapped, as the original file
+ * holds him (X002 writes 7 and 31 after). Pair (7, 31) as it is (0 in every file: X002's F320 sets it 0). Its one copy
+ * in su_widen, which su_carry calls with COUNTS -1 for it */
+static inline __attribute__((always_inline)) void su_julian_body(u8 *buf, u32 keep)
+{
+    u8 *d = buf + SU_CHARS_AT + SU_REC * 7, *p, *t;
+    u32 w, c;
+    SU_MEMCPY(keep ? d + SU_REC * 24 : d, keep ? d : d + SU_REC * 24, SU_REC);
+    p = buf + 0x1AC + 3;
+    w = (p[0] ^ p[12]) & 0xF0;
+    p[0] ^= w;
+    p[12] = (p[12] ^ w) & (0x0F | keep);
+    for (p = buf + 0x5AC + 21, t = buf + 0x5AC + 465, c = 0; c < 60; c++) {
+        if (c != 7 && c != 31) {
+            w = *t;
+            *t = *p & keep;
+            *p = w;
+        }
+        p += c < 7 ? 1 : c;
+        t += c < 31 ? 1 : c;
+    }
+}
+
 /* su_widen: an original S1 or S2 file in buf (its own layout, its word's size: su_refused) into S3's, as X002's load
  * takes it for every word with the option (SAVE_FORMAT.md 11.3, 3): its 21 or 40 character records moved to +0x35D8 (the
  * last byte first: S2's overlap), monsters 34-59 cleared, the characters past the file's taken from the game as it is
@@ -683,23 +710,37 @@ static inline __attribute__((always_inline)) u32 su_item_id(u32 k, s32 s2)
  * Continue), the depot and deals, which S1 and S2 keep a byte per item id (0-255), into the build's counts (X002's count
  * set: S3's nibbles and rare bytes, the own items' bytes). Without (a carry-over) they stay a byte per id: the next
  * scenario's X1DREAM reads them so (S3's 0x06060584, S2's 0x0605F84C: the carry table's items into flags, the rest
- * sold, the tables cleared) */
+ * sold, the tables cleared).
+ * (dfx1, 22 Dec 2026) An S2 file's Julian moved from its 31 to 7, where the unified game and the S2 bank's scenes keep
+ * him (tools/port/charmap.py; X002's F320 does the same into S3): his record, force nibble and friendships; 31 takes the
+ * game's (S3's Gracia, as for the characters past the file), 31's nibble and friendships 0. The file's 7 (S1's Julian,
+ * which the S2 disc copies in at its import and never uses) goes. With COUNTS below 0 only the other way, for su_carry:
+ * a unified S2 file's (unpacked) 7 to 31 (record; force nibbles and friendships swapped), as the original file holds
+ * him; not a file an earlier build saved from a continued original S2 game, its Julian still at 31 (class 0x20, 0x48) */
 static inline __attribute__((always_inline)) void su_widen_body(u8 *buf, s32 counts)
 {
     u8 cnt[0x100], *d = buf + SU_CHARS_AT, *t, *p;
     s32 s2 = (buf[11] & 0xF0) == 0x20, n = s2 ? 40 : 21, k, c;
     u32 w;
-    if ((MEM32(buf + 8) >> 4) - 0xF31 > 1) return;      /* (an original S3 file: as it is) */
-    for (k = n * SU_REC - 1; k >= 0; k--) d[k] = buf[SU_ORIG_CHARS + k];
-    SU_MEMSET(buf + SU_ORIG_CHARS, 0, SU_CHARS_AT - SU_ORIG_CHARS);
-    for (c = n; c < 60; c++) SU_MEMCPY(d + SU_REC * c, SU_RECORD(c), SU_REC);
-    for (c = 0; c < n + 34; c++) {
-        p = (c < n ? d + SU_REC * c : buf + 0xC98 + SU_REC * (c - n)) + 0x2C;
-        for (k = 0; k < 12; k += 2) {
-            w = MEM16(p + k);
-            if (w) MEM16(p + k) = (w & ~ITEM_ID_MASK) | su_item_id(w & ITEM_ID_MASK, s2);
+    if (counts >= 0) {                                  /* (below 0: su_carry's, S2's Julian only: dfx1) */
+        if ((MEM32(buf + 8) >> 4) - 0xF31 > 1) return;  /* (an original S3 file: as it is) */
+        for (k = n * SU_REC - 1; k >= 0; k--) d[k] = buf[SU_ORIG_CHARS + k];
+        SU_MEMSET(buf + SU_ORIG_CHARS, 0, SU_CHARS_AT - SU_ORIG_CHARS);
+        for (c = 0; c < n + 34; c++) {
+            p = (c < n ? d + SU_REC * c : buf + 0xC98 + SU_REC * (c - n)) + 0x2C;
+            for (k = 0; k < 12; k += 2) {
+                w = MEM16(p + k);
+                if (w) MEM16(p + k) = (w & ~ITEM_ID_MASK) | su_item_id(w & ITEM_ID_MASK, s2);
+            }
         }
     }
+    if (s2) {                                           /* (dfx1) S2's Julian, 31, to 7 (su_julian), 31 the game's */
+        su_julian_body(buf, counts >> 31);
+        if (counts < 0) return;
+        SU_MEMCPY(d + SU_REC * 31, SU_RECORD(31), SU_REC);
+    }
+    for (c = n; c < 60; c++)                            /* the characters past the file */
+        SU_MEMCPY(d + SU_REC * c, SU_RECORD(c), SU_REC);
     for (t = buf + 0x3AC; counts && t <= buf + 0x4AC; t += 0x100) {
         SU_MEMCPY(cnt, t, 0x100);
         SU_MEMSET(t, 0, 0x100);
@@ -821,7 +862,14 @@ static inline __attribute__((always_inline)) s32 su_import_body(u8 *buf)
  * X002's export 32 as the original runs it (the flags, the original's ranges, S2's 31 into 7, the heals); a unified
  * file's characters rebuilt after. X002's result. A unified file's buffer then holds X033's bytes in its first 17,638
  * (su_rebuild): S3's X1DREAM reads the file again before it reads the word or carries it a second time (dream_import;
- * dfx2, 22 Dec 2026) */
+ * dfx2, 22 Dec 2026).
+ * (dfx1, 22 Dec 2026) A unified S2 file holds S2's Julian at 7 (the S2 bank's scenes name him 7: tools/port/charmap.py)
+ * and S3's Gracia's record at 31, where the original S2 file holds its Julian at 31 and X002's F320 makes 31 S3's 7:
+ * 7 to 31 (su_widen with COUNTS -1: the record; force nibbles and friendships swapped) as they go back into the original
+ * layout, so X002 carries the file as the original's (S3's 7 the file's Julian, his friendships moved with X002's group
+ * test, his heal; S3's 31 its own Gracia: X002 writes 7 and 31 whole, 31's friendships 0); after it the PC's planes of
+ * 7 from the file. A unified file saved by an earlier build from a continued original S2 game (su_widen then kept its
+ * Julian at 31: 31 of class 0x20 or 0x48, Julian's rows in X033) as it is */
 static inline __attribute__((always_inline)) s32 su_carry_body(u8 *buf)
 {
     u8 names[4 * SU_NAME + 4], *f;
@@ -842,9 +890,18 @@ static inline __attribute__((always_inline)) s32 su_carry_body(u8 *buf)
         f = (u8 *)SU_FLAGS + (c >> 1);
         *f = c & 1 ? (*f & 0x0F) | (n << 4) : (*f & 0xF0) | n;
     }
+    n = 0;
+    if (d == 0x20) {                                    /* (dfx1) a unified S2 file's Julian, 7, to 31 (su_julian); not */
+        n = buf[SU_CHARS_AT + SU_REC * 31 + 0x78];      /* when 31 has Julian's class: a file an earlier build saved */
+        n = n != 0x20 && n != 0x48;
+        if (n) su_widen(buf, -1);
+    }
     if (d == 0x10 || d == 0x20)
         for (c = 0; c < (d == 0x10 ? 21 : 40) * SU_REC; c++) buf[SU_ORIG_CHARS + c] = buf[SU_CHARS_AT + c];
     res = SU_X002_CARRY(buf);
+#ifdef PLATFORM_PC
+    if (n) WIDE_CHAR_IN(buf, 7);                        /* X002 gave 7 the file's 31's planes */
+#endif
     if (SU_SKILL_BLOCK) su_skill(buf, 2);
     if (uni) su_rebuild(buf, names);
     return res;

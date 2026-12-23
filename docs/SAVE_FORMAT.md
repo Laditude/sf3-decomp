@@ -844,6 +844,16 @@ S3 numbers him 7. `su_fix_row` takes 7's rows for 31 in an S2 game (game state w
 row, which the Standalone S1's own games have anyway (its X033 keeps S3's rows), so only an original S1 save converted
 by a Definitive save changes them.
 
+**S2's Julian in the unified game is 7** (dfx1, 22 Dec 2026): the S2 bank's scenes name him 7 (tools/port/charmap.py), so
+`su_widen` moves an original S2 file's Julian from 31 to 7 (his record, force nibble and friendships with the others; 31
+takes the game's record, nibble 0, friendships 0), and `su_carry` puts a unified S2 file's Julian back at 31 (7's record
+to 31, the nibbles and friendships swapped) as the records go back into the original layout, so X002's F320 (31 into 7)
+carries the file as the original's. Both are `su_julian` (save_unified.h), one copy of the code, in `su_widen` (`su_carry`
+calls `su_widen(buf, -1)` for it). A unified S2 file an earlier build saved from a continued original S2 game (31 of class
+0x20 or 0x48: Julian still at 31) is carried as it is (no swap). `su_fix_row` is as before dfx1: in an S2 game 31 takes 7's
+class rows, which such a file's Julian needs; S3's Gracia at 31 (never in S2's force) has no row of 7 for her class, so
+after a Continue her class-row bytes stay 0 in the S2 game, unseen (X002 writes S3's 31 whole at the carry).
+
 **The campaign block between battle-numbering values:** as before (off into 1 or 2: the inactive banks' won flags and
 rounds from the shared tables; 1 or 2 into off only without a Gaiden bank and with no id reused).
 

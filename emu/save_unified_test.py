@@ -502,7 +502,7 @@ def step_carry(env, cases):
     def ram_regions(r):
         mem = r[1][0]
         return {ram: final(mem, {ram + i: base[off + i] for i in range(n)}, ram, n) for ram, off, n in REGIONS}
-    def compare(label, got, want, carried, s1_medion=False, s1_item0=False):
+    def compare(label, got, want, carried, s1_medion=False, s1_item0=False, s2_gracia=False):
         out = []
         for ram, off, n in REGIONS:
             g, w = got[ram], want[ram]
@@ -515,7 +515,13 @@ def step_carry(env, cases):
                 # Standalone S1's own games have: its X033 keeps S3's rows)
                 med = {o: v for o, v in dif.items() if s1_medion and v == [20] and (0x19 <= o < 0x24 or 0x4E <= o < 0x62)}
                 if med: out.append(f'(S1 character 20\'s class-row bytes: {len(med)})')
-                other_ = {o: v for o, v in dif.items() if o not in names and o not in rec and o not in med}
+                # (dfx1, 22 Dec 2026) S2_GRACIA: a unified S2 file's 31 is S3's Gracia (never in S2's force; its Julian is 7). In an
+                # S2 game su_fix_row takes 7's class rows for 31 (main's rule, for a file whose Julian is still at 31), where X033 has
+                # none of her class: her class-row bytes (su_fix_row's: +0x19-+0x23, the specials +0x38-+0x43, +0x4E-+0x61) stay 0
+                # in the S2 game, unseen there; a carry into S3 gives 31 S3's own record (X002's F320)
+                gra = {o: v for o, v in dif.items() if s2_gracia and v == [31] and (0x19 <= o < 0x24 or 0x38 <= o < 0x44 or 0x4E <= o < 0x62)}
+                if gra: out.append(f'(S2 character 31\'s class-row bytes, S3\'s Gracia: {len(gra)})')
+                other_ = {o: v for o, v in dif.items() if o not in names and o not in rec and o not in med and o not in gra}
                 if other_: out.append('records: ' + ', '.join(f'+{o:#x} chars {v[:6]}' for o, v in sorted(other_.items())))
                 if rec: out.append('(recompute: ' + ', '.join(f'+{o:#x} {len(v)}' for o, v in sorted(rec.items())) + ')')
                 if names: out.append(f'(names of {len(set(c for v in names.values() for c in v))} non-heroes: the text)')
@@ -572,7 +578,8 @@ def step_carry(env, cases):
             w = dict(want); w[GS] = w[GS][:0xFD] + bytes(1) + w[GS][0xFE:]
             bad += compare(f'import S1 {form} {name}', got, w, range(21), s1_medion=form == 'unified', s1_item0=form == 'unified') if r[0][0] == 'ret' else 1
     # Continue of a unified S1 / S2 file (su_load): every record as the original file's game has it (widened with the
-    # build's counts), S2's Julian (31) rebuilt from S3's 7's class rows (S3's X033 has no row for 31 with his class)
+    # build's counts); S2's Julian is at 7 since dfx1 (the widen moves him), so 31's class-row bytes (S3's Gracia's) are
+    # left as su_fix_row leaves them in an S2 game (S2_GRACIA above)
     for dg in (1, 2):
         if dg not in comp: continue
         name, d = comp[dg]
@@ -585,11 +592,13 @@ def step_carry(env, cases):
         got = ram_regions(r)
         got[GS] = got[GS][:0xFD] + bytes(1) + got[GS][0xFE:]
         w = dict(want); w[GS] = w[GS][:0xFD] + bytes(1) + w[GS][0xFE:]
-        bad += compare(f'continue S{dg} unified {name}', got, w, range(21 if dg == 1 else 40), s1_medion=dg == 1) if r[0][0] == 'ret' else 1
+        bad += compare(f'continue S{dg} unified {name}', got, w, range(21 if dg == 1 else 40), s1_medion=dg == 1,
+                       s2_gracia=dg == 2) if r[0][0] == 'ret' else 1
     # the chain, unified throughout: the real S1 COMPLETE save (its unified file) into an S2 new game (su_import), that
     # game saved as S2 COMPLETE (su_save; SYNTHETIC: word 0xF321, COMPLETE and flag 0x160, the S1 import's mark, set by
-    # hand, as the S2 game was not played to its end), then into an S3 new game (su_carry): S1's characters 0-19 (7 aside,
-    # which S2's Julian 31 replaces) arrive as the S1 COMPLETE file has them
+    # hand, as the S2 game was not played to its end), then into an S3 new game (su_carry): S1's characters 0-19 arrive as
+    # the S1 COMPLETE file has them. (dfx1, 22 Dec 2026) 7 too: the S2 game's Julian is its 7 (S1's, as the S2 bank's new game
+    # with the import keeps him; tools/port/charmap.py), which S3's 7 must be, not the S2 game's 31 (S3's Gracia's record)
     if 1 in comp:
         name, d = comp[1]
         R, m = planted_runner('X039', 'on')
@@ -610,13 +619,13 @@ def step_carry(env, cases):
         r3 = R.run(m, 0x060C37C8, (BUF,), steps=60_000_000)
         s3 = ram_regions(r3)[CHARS]
         src = U.widen(d, other, rare, {})[U.CHARS_AT:U.CHARS_AT + 20 * U.REC]
-        cs = [c for c in range(20) if c != 7]
+        cs = list(range(20))
         dif = {o: v for o, v in char_diffs(s3, src + bytes(40 * U.REC), cs).items()
                if not (o < 15 and not set(v) & {0, 20}) and o not in U.RECOMPUTE}
         ok = r1[0][0] == 'ret' and r2[0] == ('ret', 0) and r3[0][0] == 'ret' and s2file[U.MARK_AT:U.MARK_AT + 4] == b'SF3D' and not dif
         bad += not ok
         print(f'  chain S1 COMPLETE {name} -> S2 new game -> S2 COMPLETE (SYNTHETIC) -> S3 new game: {"OK" if ok else "DIFFERENT"}: '
-              f'S2 file word {struct.unpack_from(">I", s2file, 8)[0]:#x}, {len(s2file)} bytes; S3 records 0-19 but 7 '
+              f'S2 file word {struct.unpack_from(">I", s2file, 8)[0]:#x}, {len(s2file)} bytes; S3 records 0-19 (7 S2\'s Julian, S1\'s) '
               + ('as the S1 file has them (names of non-heroes from the text, the recompute\'s bytes aside)' if not dif else
                  'differ: ' + ', '.join(f'+{o:#x} {v[:6]}' for o, v in sorted(dif.items())[:8])))
     # unity (SYNTHETIC): character 45 in force 1 in the S1 game
