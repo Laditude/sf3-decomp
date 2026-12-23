@@ -76,11 +76,31 @@ def keys_for(rec, switches, tested=None):
     record (the C tests it now, or that value was never measured) or measured but its build failed before packing (no
     `funcs`): the unit can't be judged with it (unit_result), where it used to count as 0 bytes"""
     have = rec.get('switches') or {}
-    switches = norm_keys(switches, have)
+    switches = norm_keys(forced(switches), have)
     names = {k.split('=')[0] for k in have} | {k.split('=')[0] for k in (tested or ())}
     keys = sorted(k for k in switches if k in have and 'funcs' in have[k])
     unknown = sorted(k for k in switches if k.split('=')[0] in names and (k not in have or 'funcs' not in have[k]))
     return keys, unknown
+
+
+# (r1st2, 23 Dec 2026) the switches options.h turns on with another (`#if OPT_A && !OPT_B`, `#undef OPT_B`, `#define OPT_B 1`), which
+# the estimate counts as on with it. Select Weather brings Changing Weather's code (options.h), and a unit whose C tests
+# CHANGING_WEATHER but not SELECT_WEATHER had none of it with Select Weather alone: 1ST's snow ground load (the pair
+# CHANGING_WEATHER|SNOW_GROUND, 464 bytes), X006, X013 and X014 (r1st's plan, Work\runs\agents\2026-12-23_r1st_plan.md section 8). A
+# unit that tests both (X002, X039) has their pair measured, as the two change the same functions, so the code is counted once.
+# options.h's other such lines (CART_CODE's, FIX_STATUS_CASTERS') are left out of this list: not checked against real builds.
+# test_codespace.py checks that each entry is one of options.h's
+FORCES = {'SELECT_WEATHER': ('CHANGING_WEATHER',)}
+
+
+def forced(switches):
+    """SWITCHES with the switches options.h turns on with them (FORCES), each named once; NAME=0 is off"""
+    out = list(switches)
+    names = {k.split('=')[0] for k in out if k.split('=', 1)[1:] != ['0']}
+    for a, bs in FORCES.items():
+        if a in names:
+            out += [b for b in bs if b not in names]
+    return out
 
 
 def norm_keys(switches, known):
@@ -322,9 +342,9 @@ def build_switches(switches, lay):
     """the switches a relinked build of the layout LAY compiles with for a plan's SWITCHES: the plan's, less those the
     build leaves out (`dropped`), with those it adds (`added`: the Campaign select, the Synchronology's split battles, the
     films' pick; codespace.py --relinked records them against the template's plan), SCENARIO_BANKS and (r1st) the BUILT_ON
-    defines its plan brings in its layout"""
+    defines its plan brings in its layout; (r1st2) with the switches options.h turns on with the plan's (forced)"""
     drop = set(lay.get('dropped') or ())
-    out = ({k for k in norm_keys(switches, set(lay.get('switches') or ())) if k.split('=')[0] not in drop}
+    out = ({k for k in norm_keys(forced(switches), set(lay.get('switches') or ())) if k.split('=')[0] not in drop}
            | set(lay.get('added') or ()) | {BANKS_SWITCH})
     names = {k.split('=')[0] for k in out}
     out |= {b for b, r in BUILT_ON.items() if (lay.get('target') or 'ALL') in r['targets'] and names & set(r['with'])}

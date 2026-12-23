@@ -299,4 +299,20 @@ r = codespace.relinked_scene('S1/X1T', {}, ['FIX'])
 assert r['fits'] is True and r['relinked'] == [0x0605E1A4] and r['taken'] == 4 and r['layout'] == 'relinked' and not r['stuck'], r
 assert codespace.relinked_scene('PD/X1T', {}, ['FIX'])['fits'] is False
 codespace.scene_unit = _su
+
+# (r1st2, 23 Dec 2026) the switches options.h turns on with another count as on with it (FORCES): Select Weather brings Changing
+# Weather's code, so a unit that tests only CHANGING_WEATHER (1ST's snow ground load) counts it with Select Weather alone; each entry
+# is one of options.h's `#if OPT_A && !OPT_B` / `#undef OPT_B` / `#define OPT_B 1`
+import re
+_oh = open(os.path.join(HERE, '..', '..', 'decomp', 'include', 'options.h'), encoding='utf-8').read()
+_forces = set(re.findall(r'^#if OPT_(\w+) && !OPT_(\w+)\b[^\n]*\n#undef OPT_\2\b[^\n]*\n#define OPT_\2 1\b', _oh, re.M))
+assert ('SELECT_WEATHER', 'CHANGING_WEATHER') in _forces, _forces
+for a, bs in codespace.FORCES.items():
+    for b in bs: assert (a, b) in _forces, (a, b)
+assert codespace.forced(['SELECT_WEATHER=4']) == ['SELECT_WEATHER=4', 'CHANGING_WEATHER']
+assert codespace.forced(['SELECT_WEATHER=0']) == ['SELECT_WEATHER=0'] and codespace.forced(['X']) == ['X']
+assert codespace.forced(['SELECT_WEATHER=2', 'CHANGING_WEATHER']) == ['SELECT_WEATHER=2', 'CHANGING_WEATHER']
+assert {'CHANGING_WEATHER', 'SNOW_GROUND'} <= set(codespace.build_switches(['SELECT_WEATHER=2'], {'target': 'ALL'}))
+_rec = {'switches': {'CHANGING_WEATHER': {'funcs': []}, 'SNOW_GROUND': {'funcs': []}}}
+assert codespace.keys_for(_rec, ['SELECT_WEATHER=4', 'SNOW_GROUND']) == (['CHANGING_WEATHER', 'SNOW_GROUND'], [])
 print('OK')
