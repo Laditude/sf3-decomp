@@ -4246,8 +4246,15 @@ ORIG(0x060900F8) void x014_ramp(u16 *dst, s32 a, s32 b, s32 c, s32 n)
 }
 
 /* OPT_WEAPON_COLOURS (options.h): the per-item weapon colours' hook (weapon_colours.h); x014_model_step's state 8 calls wc_apply. The data
- * is X039's (x039.c, x039_wc_head: X014's room went to it, 4 Dec 2026); it does not depend on the tint rows or any other switch */
+ * is X039's (x039.c, x039_wc_head: X014's room went to it, 4 Dec 2026) but for the role table, X014's own again since 22 Dec 2026 (xr1:
+ * about 2 KB out of X039, which had 246 bytes left in the all-in-one): a HELPER data section the relinked layout places freely in
+ * X014's free part, in the dead tail of the slot before the debug string at 0x06096E54 (its mark before 4 Dec). It does not depend on
+ * the tint rows or any other switch */
+#define WC_DEFINE_ROLES 1
 #include "weapon_colours.h"
+#ifdef WC_ROLES_ON
+HELPER(0x06096E14)
+#endif
 
 #if OPT_BATTLE_TINTS
 /* (22 Nov 2026, PD difference 31, the user: "If we can retain all S3 visuals then build the tint list as described. Have tints

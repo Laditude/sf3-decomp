@@ -977,7 +977,9 @@ ORIG(0x060C5108) s32 x039_reserve_next(u32 bank)
  * X014 (whose room it took: a real build stopped at S2's stage lists). X039 is resident from x002_main's first load to the ending, so every
  * combat has it. Three HELPER sections the relinked layout places in X039's free parts (the marks follow the pin below inside the dead tail of
  * pcm_obj_create's slot, which x039_single_refuses starts: 0x060C0584-0x060C05D4, 80 bytes), and x039_wc_head, a pin X014's wc_apply calls
- * (WC_AT_HEAD) for the head that holds the tables' addresses. No file: the header does not exist and nothing is compiled */
+ * (WC_AT_HEAD) for the head that holds the tables' addresses. No file: the header does not exist and nothing is compiled.
+ * (22 Dec 2026, xr1) Two sections now: the role table (wc_roles, about 2 KB, the HELPER 0x060C0594 until then) is X014's own again
+ * (weapon_colours.h, x014.c: wc_apply, its only reader, is X014's code), for X039's room in the all-in-one */
 /* (4 Dec 2026, SF3PC) the define and the include stay outside the switch's arm, as in x014.c: a header included inside an arm may not
  * name .orig. sections as literals (the PC's switch rewrite refuses it); with the switch off the header defines nothing */
 #define WC_DEFINE_DATA 1
@@ -986,7 +988,6 @@ ORIG(0x060C5108) s32 x039_reserve_next(u32 bank)
 #ifdef WC_ON
 HELPER(0x060C0584)
 HELPER(0x060C0590)
-HELPER(0x060C0594)
 HELPER(0x060C0598)
 __attribute__((noinline, noclone))
 ORIG(0x060C0584) const struct wc_head *x039_wc_head(void)
