@@ -4401,6 +4401,11 @@ ORIG(0x060583E0) void x007_rf_guard_sprites(s32 a, s32 b)
 #else
 #define X007_RC_KEEP(v)     ((void)0)
 #endif
+/* (23 Dec 2026, lead) the alternation reads the Synchronology's done bits, which banks.h names only with BANK_SYNC (and the
+ * banks). banks_build.py sets OPT_SPLIT_BATTLE only together with -DBANK_SYNC=1 (its SYNC), so every real build takes this
+ * part; the #else (no alternation) is for a build of SPLIT_BATTLE alone, as tools/decomp/codespace.py measures each switch
+ * (that build failed here since the alternation moved into X007, and with it R9's measure of the relinked all-in-one) */
+#if BANK_SYNC && OPT_SCENARIO_BANKS
 static inline __attribute__((always_inline)) s32 x007_split_alt(void)
 {
     u8 *g = GS;
@@ -4427,6 +4432,9 @@ static inline __attribute__((always_inline)) s32 x007_split_alt(void)
     return 1;
 }
 _Static_assert(SYNC_ALT_S1 >> 3 == SYNC_ALT_S2 >> 3, "the alternation's done bits are not in one byte");
+#else
+#define x007_split_alt()    0
+#endif
 #endif
 
 ORIG(0x0605A1D0) s32 x007_battle(void)
