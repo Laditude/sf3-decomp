@@ -57,8 +57,8 @@ assert len(sat) == 99 and len(rows) - len(sat) == 28      # (16 Dec 2026, W0 A: 
 by = collections.Counter(r['cat'] for r in sat)
 assert [by[c] for c in cats] == [9, 10, 6, 12, 11, 6, 12, 7, 4, 5, 3, 2, 7, 1, 4], by
 pc = collections.Counter(r['cat'] for r in rows if not r.get('saturn_only'))
-assert [pc[c] for c in cats] == [11, 10, 6, 12, 11, 6, 12, 7, 6, 8, 16, 6, 7, 1, 4], pc      # (16 Dec 2026: display +1, pc_shape)
-assert [r['key'] for r in rows if r.get('saturn_only')] == ['snd_battle', 'snd_menu', 'snd_map', 'snd_voice']
+assert [pc[c] for c in cats] == [11, 10, 6, 12, 11, 6, 12, 7, 6, 8, 15, 6, 7, 1, 4], pc      # (16 Dec 2026: display +1, pc_shape; 24 Dec 2026, the owner's "A)": -1, the Saturn's Widescreen off the PC page)
+assert [r['key'] for r in rows if r.get('saturn_only')] == ['snd_battle', 'snd_menu', 'snd_map', 'snd_voice', 'widescreen']      # (24 Dec 2026, "A)": the Saturn's Widescreen sets switches the PC's C leaves out, widescreen.h; the PC's is Screen Shape)
 assert [(r['key'], r['pc_n'], r['n']) for r in rows if r.get('pc_n')] == [('snd_channel', 2, 3)], 'Mute is not on the PC'
 assert [(r['key'], r['pair']) for r in rows if r.get('pair')] == [('text_font', [[0, 1, 2], [3, 4, 5]])]
 # (12 Dec 2026, the owner's sheets) the window under the list: the first paragraph of the item's description, more of them (paras) or a text of the row's own (more)
@@ -116,8 +116,8 @@ KEYS = {'vol_master': 'audio.vol_master', 'vol_music': 'audio.vol_music', 'vol_m
         'sprite_outlines': 'video.sprite_outlines', 'film_upscale': 'video.film_upscale', 'text_font': 'text.font', 'text_icons': 'text.icons'}   # (11 Dec 2026, FT2: the PC's smooth fonts, sf3pc.ini [text] font 0 original, 1 smooth, 2 smooth pixel; 12 Dec: 3 Japanese English, 4 Japanese English Smooth, 5 its Smooth pixel)
 assert {k: r['pc_key'] for k, r in pcr.items() if r.get('pc_key')} == KEYS
 assert not [k for k in ('sound_test', 'bind_kb', 'bind_pad', 'mouse', 'prompts') if pcr[k].get('pc_key')], 'no ini key yet'
-assert sorted(k for k, r in pcr.items() if r.get('status') == 'planned') == ['bind_kb', 'bind_pad', 'mouse', 'pc_shape', 'prompts', 'sound_test'], 'In development on PC'
-assert [r['key'] for r in rows if r.get('pc_later')] == ['widescreen'], 'fps is available now; Widescreen stays in development on PC'
+assert sorted(k for k, r in pcr.items() if r.get('status') == 'planned') == ['bind_kb', 'bind_pad', 'mouse', 'prompts', 'sound_test'], 'In development on PC'      # (24 Dec 2026, "A)": pc_shape available, the program reads video.shape since W0 A)
+assert [r['key'] for r in rows if r.get('pc_later')] == [], 'fps is available now; the Saturn\'s Widescreen is saturn_only (24 Dec 2026)'
 def dflt(k): r = pcr[k]; return r['pc_values'][int(r['d'])] if r.get('pc_values') else r['d']
 assert [dflt(k) for k in ('vol_master', 'vol_films', 'win_mode', 'out_scale', 'out_filter', 'fast_forward', 'tex_filter', 'fps', 'mesh')] == [100, 100, 'windowed', 'fit', 'sharp-bilinear', 'music', '0', '60', 'dots']
 assert pcr['int_res']['n'] == 8 and dflt('int_res') == '4' and dflt('sprite_outlines') == '1' and dflt('film_upscale') == 'bicubic' and pcr['crt']['t'] == 'toggle' and pcr['crt']['d'] is False and pcr['crt_str']['d'] == 60
@@ -181,6 +181,6 @@ assert cs(None, ['scenario-window-colours']) == ['CFG_START_WIN_COLOUR_S1=18', '
 assert it['scenario-window-colours']['switches'] == ['SCENARIO_COLOURS'] and 'scenario-window-colours' in it['base-edition']['starts_off']
 print('PWC1 colour rows OK')
 
-# 16 Dec 2026, PC widescreen (W0 A, W3): the PC's own shape row, in development until the renderer's wider view lands
+# 16 Dec 2026, PC widescreen (W0 A, W3): the PC's own shape row (24 Dec 2026, the owner's "A)": available, the renderer's wider view is in R9)
 assert pcr['pc_shape']['pc_values'] == ['4:3', '16:9', '21:9'] and dflt('pc_shape') == '4:3' and pcr['pc_shape']['group'] == 'shape'
 print('OK pc_shape')

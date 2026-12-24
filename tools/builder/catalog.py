@@ -512,10 +512,11 @@ def load_config(items, problems):
                 problems.append(f'{where}: setting names a choice Option of the row\'s item, setting_off one of its values (left out only for an item that is always on)')
         if r.get('gate') is not None and not (r.get('kind') == 'own' and r['gate'] in items):
             problems.append(f'{where}: gate is the item an own row\'s start switch needs (kind own), a catalog item')
-        # (12 Dec 2026, the owner's Config sheets) saturn_only: not on the PC; pc_n: the PC has only the first pc_n choices; pair: the list as two lists
+        # (12 Dec 2026, the owner's Config sheets) saturn_only: not on the PC (a menu row; 24 Dec 2026, the owner's "A)": or a feature row whose
+        # switches the PC's C leaves out, the Saturn's Widescreen: decomp/include/widescreen.h); pc_n: the PC has only the first pc_n choices; pair: the list as two lists
         # ([first][second] = the value, each value once); inline: the item's Options on one line; more: the details window's own text;
         # paras: how many paragraphs of the item's description the details window shows (1 when left out; a blank line ends a paragraph)
-        if r.get('saturn_only') and (r.get('pc_only') or r.get('kind') != 'menu'): problems.append(f'{where}: saturn_only is for a menu row')
+        if r.get('saturn_only') and (r.get('pc_only') or r.get('kind') not in ('menu', 'feature')): problems.append(f'{where}: saturn_only is for a menu or feature row')
         if r.get('pc_n') is not None and not (r.get('t') == 'list' and isinstance(r['pc_n'], int) and 0 < r['pc_n'] < (r.get('n') or 0) and (r.get('d') or 0) < r['pc_n']):
             problems.append(f'{where}: pc_n is fewer than n, with the default d inside it')
         if r.get('pair') is not None and not (r.get('t') == 'list' and isinstance(r['pair'], list) and sorted(v for g in r['pair'] for v in g) == list(range(r.get('n') or 0))):
